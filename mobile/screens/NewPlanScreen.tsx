@@ -21,25 +21,43 @@ import ExercisePickerModal from '../components/workout/ExercisePickerModal';
 import { exercises as allExercises, type Exercise } from '../data/exercises';
 import { capitalize } from '../lib/format';
 import { useAppDispatch, useAppSelector } from '../store';
-import { addPlan, selectPlans } from '../store/plansSlice';
+import { addPlan, updatePlan, selectPlans, selectPlanById } from '../store/plansSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewPlan'>;
 
-export default function NewPlanScreen({ navigation }: Props) {
+export default function NewPlanScreen({ route, navigation }: Props) {
+  const planId = route.params?.planId;
   const dispatch = useAppDispatch();
   const existingPlans = useAppSelector(selectPlans);
+  const editingPlan = useAppSelector((state) =>
+    planId ? selectPlanById(state, planId) : undefined,
+  );
 
-  const [name, setName] = useState('');
-  const [selectedExercises, setSelectedExercises] = useState<Exercise[]>([]);
+  const [name, setName] = useState(editingPlan?.name ?? '');
+  const [selectedExercises, setSelectedExercises] = useState<Exercise[]>(() =>
+    (editingPlan?.exercises ?? []).map((pe) => {
+      const match = allExercises.find((e) => e.id === pe.exerciseId);
+      return (
+        match ?? {
+          id: pe.exerciseId,
+          name: pe.name,
+          muscle: pe.muscle.toLowerCase() as Exercise['muscle'],
+          secondary: [],
+        }
+      );
+    }),
+  );
   const [pickerVisible, setPickerVisible] = useState(false);
 
   const trimmedName = name.trim();
   const isDuplicate =
     trimmedName.length > 0 &&
     existingPlans.some(
-      (p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+      (p) =>
+        p.id !== planId &&
+        p.name.trim().toLowerCase() === trimmedName.toLowerCase(),
     );
   const isNameValid = trimmedName.length > 0 && !isDuplicate;
   const canSave = isNameValid && selectedExercises.length > 0;
@@ -68,23 +86,26 @@ export default function NewPlanScreen({ navigation }: Props) {
   function handleSavePlan() {
     if (!canSave) return;
     const stamp = Date.now();
-    dispatch(
-      addPlan({
-        name: trimmedName,
-        exercises: selectedExercises.map((exercise, index) => ({
-          id: `p-${stamp}-${index}`,
-          exerciseId: exercise.id,
-          name: exercise.name,
-          muscle: exercise.muscle.toUpperCase(),
-        })),
-      }),
-    );
+    const exercises = selectedExercises.map((exercise, index) => ({
+      id: `p-${stamp}-${index}`,
+      exerciseId: exercise.id,
+      name: exercise.name,
+      muscle: exercise.muscle.toUpperCase(),
+    }));
+    if (editingPlan) {
+      dispatch(updatePlan({ id: editingPlan.id, name: trimmedName, exercises }));
+    } else {
+      dispatch(addPlan({ name: trimmedName, exercises }));
+    }
     navigation.goBack();
   }
 
   return (
     <Screen scroll={false}>
-      <BackHeader title="New Plan" onBack={() => navigation.goBack()} />
+      <BackHeader
+        title={editingPlan ? 'Edit Plan' : 'New Plan'}
+        onBack={() => navigation.goBack()}
+      />
 
       <View style={styles.nameSection}>
         <Text style={styles.label}>PLAN NAME</Text>

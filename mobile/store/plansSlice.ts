@@ -26,10 +26,24 @@ const plansSlice = createSlice({
         exercises,
       });
     },
+    updatePlan(
+      state,
+      action: PayloadAction<{ id: string; name: string; exercises: PlanExercise[] }>,
+    ) {
+      const { id, name, exercises } = action.payload;
+      const plan = state.items.find((p) => p.id === id);
+      if (!plan) return;
+      plan.name = name.trim();
+      plan.exercises = exercises;
+      plan.exerciseCount = exercises.length;
+    },
+    deletePlan(state, action: PayloadAction<string>) {
+      state.items = state.items.filter((p) => p.id !== action.payload);
+    },
   },
 });
 
-export const { addPlan } = plansSlice.actions;
+export const { addPlan, updatePlan, deletePlan } = plansSlice.actions;
 
 export const selectPlans = (state: { plans: PlansState }) => state.plans.items;
 export const selectPlanById = (state: { plans: PlansState }, id: string) =>

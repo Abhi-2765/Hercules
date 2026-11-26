@@ -1,31 +1,40 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { PlanExercise } from '../../data/plans';
 import { theme } from '../../theme';
 
 type Props = {
   item: PlanExercise;
-  index: number;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
 };
 
-export default function PlanExerciseRow({
-  item,
-  index,
-  canMoveUp,
-  canMoveDown,
-  onMoveUp,
-  onMoveDown,
-}: Props) {
-  const indexStr = String(index + 1).padStart(2, '0');
+type MuscleIcon = keyof typeof MaterialCommunityIcons.glyphMap;
 
+function getMuscleIcon(muscle: string): MuscleIcon {
+  const m = muscle.toLowerCase();
+  if (m.includes('bicep') || m.includes('tricep') || m.includes('arm')) {
+    return 'arm-flex-outline';
+  }
+  if (m.includes('shoulder') || m.includes('delt')) {
+    return 'weight-lifter';
+  }
+  if (m.includes('back')) {
+    return 'human-handsup';
+  }
+  if (m.includes('leg') || m.includes('quad') || m.includes('ham')) {
+    return 'run';
+  }
+  return 'dumbbell';
+}
+
+export default function PlanExerciseRow({ item }: Props) {
   return (
     <View style={styles.container}>
-      <View style={styles.indexBadge}>
-        <Text style={styles.indexText}>{indexStr}</Text>
+      <View style={styles.muscleBadge}>
+        <MaterialCommunityIcons
+          name={getMuscleIcon(item.muscle)}
+          size={20}
+          color={theme.colors.accent}
+        />
       </View>
 
       <View style={styles.info}>
@@ -35,44 +44,6 @@ export default function PlanExerciseRow({
         <Text style={styles.muscle} numberOfLines={1}>
           {item.muscle}
         </Text>
-      </View>
-
-      <View style={styles.actions}>
-        <Pressable
-          onPress={onMoveUp}
-          disabled={!canMoveUp}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.arrowBtn,
-            !canMoveUp && styles.arrowBtnDisabled,
-            pressed && canMoveUp && styles.arrowBtnPressed,
-          ]}
-          accessibilityLabel={`Move ${item.name} up`}
-        >
-          <Ionicons
-            name="arrow-up"
-            size={18}
-            color={canMoveUp ? theme.colors.textPrimary : theme.colors.textSecondary}
-          />
-        </Pressable>
-
-        <Pressable
-          onPress={onMoveDown}
-          disabled={!canMoveDown}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.arrowBtn,
-            !canMoveDown && styles.arrowBtnDisabled,
-            pressed && canMoveDown && styles.arrowBtnPressed,
-          ]}
-          accessibilityLabel={`Move ${item.name} down`}
-        >
-          <Ionicons
-            name="arrow-down"
-            size={18}
-            color={canMoveDown ? theme.colors.textPrimary : theme.colors.textSecondary}
-          />
-        </Pressable>
       </View>
     </View>
   );
@@ -90,7 +61,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     minHeight: 64,
   },
-  indexBadge: {
+  muscleBadge: {
     width: 36,
     height: 36,
     borderRadius: theme.radius.sm,
@@ -98,14 +69,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  indexText: {
-    color: theme.colors.accent,
-    fontSize: 14,
-    fontWeight: '700',
-  },
   info: {
     flex: 1,
-    marginHorizontal: theme.space.md,
+    marginLeft: theme.space.md,
   },
   name: {
     color: theme.colors.textPrimary,
@@ -119,24 +85,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginTop: 2,
     textTransform: 'uppercase',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  arrowBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  arrowBtnDisabled: {
-    opacity: 0.3,
-  },
-  arrowBtnPressed: {
-    backgroundColor: theme.colors.surfaceActive,
   },
 });

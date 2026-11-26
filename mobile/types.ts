@@ -9,5 +9,5 @@ export type RootStackParamList = {
   Tabs: undefined;
   Search: undefined;
   PlanDetail: { planId: string };
-  NewPlan: undefined;
+  NewPlan: { planId?: string } | undefined;
 };

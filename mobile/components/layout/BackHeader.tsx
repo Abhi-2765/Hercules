@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space.sm,
   },
   side: { width: 40, height: 40, justifyContent: 'center' },
-  sideRight: { alignItems: 'flex-end' },
+  sideRight: { width: 'auto', minWidth: 40, alignItems: 'flex-end' },
   title: {
     flex: 1,
     textAlign: 'center',

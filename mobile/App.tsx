@@ -10,6 +10,8 @@ import BottomTabs from './navigation/BottomTabs';
 import SearchScreen from './screens/SearchScreen';
 import PlanDetailScreen from './screens/PlanDetailScreen';
 import NewPlanScreen from './screens/NewPlanScreen';
+import ActivePlanScreen from './screens/ActivePlanScreen';
+import ActiveExerciseScreen from './screens/ActiveExerciseScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -39,6 +41,8 @@ export default function App() {
           <Stack.Screen name="Search" component={SearchScreen} />
           <Stack.Screen name="PlanDetail" component={PlanDetailScreen} />
           <Stack.Screen name="NewPlan" component={NewPlanScreen} />
+          <Stack.Screen name="ActivePlan" component={ActivePlanScreen} />
+          <Stack.Screen name="ActiveExercise" component={ActiveExerciseScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </Provider>

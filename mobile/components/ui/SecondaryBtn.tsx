@@ -1,4 +1,4 @@
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Pressable, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme';
 
@@ -10,6 +10,7 @@ type Props = {
   icon?: keyof typeof Ionicons.glyphMap;
   variant?: ButtonVariant;
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
 export default function SecondaryBtn({
@@ -18,6 +19,7 @@ export default function SecondaryBtn({
   icon,
   variant = 'solid',
   disabled = false,
+  style,
 }: Props) {
   const isDashed = variant === 'dashed';
   const iconColor = isDashed ? theme.colors.accent : theme.colors.textPrimary;
@@ -31,6 +33,7 @@ export default function SecondaryBtn({
         isDashed && styles.dashedButton,
         disabled && styles.disabled,
         pressed && !disabled && styles.pressed,
+        style,
       ]}
     >
       {icon && <Ionicons name={icon} size={20} color={iconColor} />}

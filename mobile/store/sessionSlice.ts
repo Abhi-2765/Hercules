@@ -11,12 +11,13 @@ export type SessionExercise = {
   targetSets: number;
   targetReps: string; // e.g. "8-10"
   sets: LoggedSet[];
+  completed?: boolean;
 };
 
 export type ActiveSession = {
   planName: string | null; // null = no plan (single or freestyle exercises)
   exercises: SessionExercise[];
-  currentIndex: number;
+  currentIndex: number | null;
   startedAt: number;
 };
 
@@ -31,31 +32,46 @@ const sessionSlice = createSlice({
   initialState,
   reducers: {
     startSession(
-        state,
-        action: PayloadAction<{ planName: string | null; exercises: SessionExercise[] }>,
+      state,
+      action: PayloadAction<{ planName: string | null; exercises: SessionExercise[] }>,
     ) {
-    state.active = {
+      state.active = {
         planName: action.payload.planName,
         exercises: action.payload.exercises,
-        currentIndex: 0,
+        currentIndex: null,
         startedAt: Date.now(),
-    };
+      };
+    },
+
+    selectExercise(state, action: PayloadAction<number>) {
+      if (!state.active) return;
+      state.active.currentIndex = action.payload;
     },
 
     logSet(state, action: PayloadAction<LoggedSet>) {
       const session = state.active;
-      if (!session) return;
-      session.exercises[session.currentIndex].sets.push(action.payload);
+      if (!session || session.currentIndex === null) return;
+      session.exercises[session.currentIndex]?.sets.push(action.payload);
+    },
+
+    dropLastSet(state) {
+      const session = state.active;
+      if (!session || session.currentIndex === null) return;
+      session.exercises[session.currentIndex]?.sets.pop();
     },
 
     addExercise(state, action: PayloadAction<SessionExercise>) {
-        state.active?.exercises.push(action.payload);
+      state.active?.exercises.push(action.payload);
     },
 
     finishExercise(state) {
       const session = state.active;
-      if (!session) return;
-      session.currentIndex += 1;
+      if (!session || session.currentIndex === null) return;
+      const exercise = session.exercises[session.currentIndex];
+      if (exercise) {
+        exercise.completed = true;
+      }
+      session.currentIndex = null;
     },
 
     stopSession(state) {
@@ -64,11 +80,20 @@ const sessionSlice = createSlice({
   },
 });
 
-export const { startSession, logSet, addExercise, finishExercise, stopSession } = sessionSlice.actions;
+export const {
+  startSession,
+  selectExercise,
+  logSet,
+  dropLastSet,
+  addExercise,
+  finishExercise,
+  stopSession,
+} = sessionSlice.actions;
 // Takes the whole store state; type is fixed once the store exists.
 export const selectCurrentExercise = (state: { session: SessionState }) => {
   const session = state.session.active;
-  return session ? session.exercises[session.currentIndex] ?? null : null;
+  if (!session || session.currentIndex === null) return null;
+  return session.exercises[session.currentIndex] ?? null;
 };
 
 export default sessionSlice.reducer;

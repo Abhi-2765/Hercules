@@ -7,6 +7,7 @@ import PlanExerciseRow from '../components/workout/PlanExerciseRow';
 import PlanBottomBar from '../components/workout/PlanBottomBar';
 import { useAppDispatch, useAppSelector } from '../store';
 import { deletePlan, selectPlanById } from '../store/plansSlice';
+import { startSession } from '../store/sessionSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
 
@@ -37,7 +38,21 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
   }
 
   function handleStartSession() {
-    // Navigates to active session (to be wired in session step)
+    if (!plan) return;
+    dispatch(
+      startSession({
+        planName: plan.name,
+        exercises: exercises.map((ex) => ({
+          name: ex.name,
+          muscle: ex.muscle,
+          targetSets: 3,
+          targetReps: '8-12',
+          sets: [],
+          completed: false,
+        })),
+      }),
+    );
+    navigation.navigate('ActivePlan');
   }
 
   return (

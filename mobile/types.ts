@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
 export type TabParamList = {
   Home: undefined;
   Workout: { muscle: string } | undefined;
@@ -6,8 +8,10 @@ export type TabParamList = {
 };
 
 export type RootStackParamList = {
-  Tabs: undefined;
+  Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Search: undefined;
   PlanDetail: { planId: string };
   NewPlan: { planId?: string } | undefined;
+  ActivePlan: undefined;
+  ActiveExercise: undefined;
 };

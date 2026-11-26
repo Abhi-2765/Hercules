@@ -1,10 +1,22 @@
-import { View, Text, StyleSheet } from 'react-native';
+import type { ReactNode } from 'react';
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { PlanExercise } from '../../data/plans';
 import { theme } from '../../theme';
 
 type Props = {
-  item: PlanExercise;
+  item: { name: string; muscle: string };
+  subtitle?: string;
+  accentColor?: string;
+  rightAction?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
 };
 
 type MuscleIcon = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -26,14 +38,21 @@ function getMuscleIcon(muscle: string): MuscleIcon {
   return 'dumbbell';
 }
 
-export default function PlanExerciseRow({ item }: Props) {
-  return (
-    <View style={styles.container}>
+export default function PlanExerciseRow({
+  item,
+  subtitle,
+  accentColor = theme.colors.accent,
+  rightAction,
+  style,
+  onPress,
+}: Props) {
+  const content = (
+    <View style={[styles.container, style]}>
       <View style={styles.muscleBadge}>
         <MaterialCommunityIcons
           name={getMuscleIcon(item.muscle)}
           size={20}
-          color={theme.colors.accent}
+          color={accentColor}
         />
       </View>
 
@@ -42,11 +61,19 @@ export default function PlanExerciseRow({ item }: Props) {
           {item.name}
         </Text>
         <Text style={styles.muscle} numberOfLines={1}>
-          {item.muscle}
+          {subtitle ?? item.muscle}
         </Text>
       </View>
+
+      {rightAction ?? null}
     </View>
   );
+
+  if (onPress) {
+    return <Pressable onPress={onPress}>{content}</Pressable>;
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
@@ -72,6 +99,7 @@ const styles = StyleSheet.create({
   info: {
     flex: 1,
     marginLeft: theme.space.md,
+    marginRight: theme.space.sm,
   },
   name: {
     color: theme.colors.textPrimary,

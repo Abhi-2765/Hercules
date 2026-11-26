@@ -1,0 +1,80 @@
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Card from '../ui/Card';
+import type { SearchItem } from '../../lib/search';
+import { capitalize, formatExerciseCount, formatLastUsed } from '../../lib/format';
+import { theme } from '../../theme';
+
+type Props = {
+  item: SearchItem;
+  onPress: () => void;
+};
+
+export default function ResultRow({ item, onPress }: Props) {
+  let title: string;
+  let subtitle: string;
+  let icon: keyof typeof Ionicons.glyphMap;
+
+  if (item.kind === 'plan') {
+    title = item.plan.name;
+    subtitle = `${formatExerciseCount(item.plan.exerciseCount)} • ${formatLastUsed(item.plan.lastUsedAt)}`;
+    icon = 'clipboard-outline';
+  } else {
+    const { name, muscle, secondary } = item.exercise;
+    title = name;
+    subtitle = [muscle, ...secondary].map(capitalize).join(' • ');
+    icon = 'barbell-outline';
+  }
+
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.icon}>
+            <Ionicons name={icon} size={20} color={theme.colors.textSecondary} />
+          </View>
+          <View style={styles.text}>
+            <View style={styles.titleRow}>
+              <Text style={styles.title} numberOfLines={1}>
+                {title}
+              </Text>
+              {item.kind === 'plan' && <Text style={styles.badge}>PLAN</Text>}
+            </View>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  pressed: { opacity: 0.8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
+  title: { flexShrink: 1, color: theme.colors.textPrimary, fontSize: 17, fontWeight: '600' },
+  badge: {
+    color: theme.colors.accent,
+    backgroundColor: theme.colors.surfaceRaised,
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  subtitle: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 2 },
+});

@@ -1,8 +1,9 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../ui/Card';
 import type { SearchItem } from '../../lib/search';
 import { capitalize, formatExerciseCount } from '../../lib/format';
+import { getMuscleImage } from '../../lib/muscleImages';
 import { theme } from '../../theme';
 
 type Props = {
@@ -15,7 +16,8 @@ type Props = {
 export default function ResultRow({ item, onPress, selectable = false, selected = false }: Props) {
   let title: string;
   let subtitle: string;
-  let icon: keyof typeof Ionicons.glyphMap;
+  let icon: keyof typeof Ionicons.glyphMap | null = null;
+  let muscleImage: number | null = null;
   let badge: string | null = null;
 
   if (item.kind === 'plan') {
@@ -31,8 +33,8 @@ export default function ResultRow({ item, onPress, selectable = false, selected 
   } else {
     const { name, muscle, secondary } = item.exercise;
     title = name;
-    subtitle = [muscle, ...secondary].map(capitalize).join(' • ');
-    icon = 'barbell-outline';
+    subtitle = [muscle, ...secondary.slice(0, 2)].map(capitalize).join(' • ');
+    muscleImage = getMuscleImage(muscle);
   }
 
   return (
@@ -45,7 +47,19 @@ export default function ResultRow({ item, onPress, selectable = false, selected 
       <Card style={selected ? styles.cardSelected : undefined}>
         <View style={styles.row}>
           <View style={styles.icon}>
-            <Ionicons name={icon} size={20} color={theme.colors.textSecondary} />
+            {muscleImage ? (
+              <Image
+                source={muscleImage}
+                style={styles.muscleImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <Ionicons
+                name={icon ?? 'clipboard-outline'}
+                size={20}
+                color={theme.colors.textSecondary}
+              />
+            )}
           </View>
           <View style={styles.text}>
             <View style={styles.titleRow}>
@@ -87,6 +101,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  muscleImage: {
+    width: '100%',
+    height: '100%',
   },
   text: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },

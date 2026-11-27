@@ -1,4 +1,8 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import {
+  createSelector,
+  createSlice,
+  type PayloadAction,
+} from '@reduxjs/toolkit';
 import {
   exercises as builtInExercises,
   type DistanceUnit,
@@ -8,11 +12,11 @@ import {
 } from '../data/exercises';
 
 type ExercisesState = {
-  items: Exercise[];
+  customItems: Exercise[];
 };
 
 const initialState: ExercisesState = {
-  items: builtInExercises,
+  customItems: [],
 };
 
 const exercisesSlice = createSlice({
@@ -33,12 +37,13 @@ const exercisesSlice = createSlice({
         action.payload;
       const trimmed = name.trim();
       if (!trimmed) return;
-      const exists = state.items.some(
-        (e) => e.name.trim().toLowerCase() === trimmed.toLowerCase(),
-      );
+      const key = trimmed.toLowerCase();
+      const exists =
+        state.customItems.some((e) => e.name.trim().toLowerCase() === key) ||
+        builtInExercises.some((e) => e.name.trim().toLowerCase() === key);
       if (exists) return;
 
-      state.items.unshift({
+      state.customItems.unshift({
         id: `custom-${Date.now()}`,
         name: trimmed,
         muscle,
@@ -54,7 +59,15 @@ const exercisesSlice = createSlice({
 
 export const { addCustomExercise } = exercisesSlice.actions;
 
-export const selectAllExercises = (state: { exercises: ExercisesState }) =>
-  state.exercises.items;
+const selectCustomExercises = (state: { exercises: ExercisesState }) =>
+  state.exercises.customItems;
+
+export const selectAllExercises = createSelector(
+  [selectCustomExercises],
+  (customItems) =>
+    customItems.length === 0
+      ? builtInExercises
+      : [...customItems, ...builtInExercises],
+);
 
 export default exercisesSlice.reducer;

@@ -1,60 +1,126 @@
-import { useState } from 'react';
-import { View, FlatList, Text, StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import { View, FlatList, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SearchBar from './SearchBar';
-import FilterChips from './FilterChips';
-import type { ChipOption } from './FilterChips';
+import FilterSheetModal, { type FilterCategory } from './FilterSheetModal';
 import ResultRow from './ResultRow';
-import ExerciseTile from './ExerciseTile';
+import type { Muscle } from '../../data/exercises';
 import { filterItems } from '../../lib/search';
 import type { SearchItem } from '../../lib/search';
 import { theme } from '../../theme';
 
 type Props = {
   items: SearchItem[];
-  chips: ChipOption[];
-  layout: 'list' | 'grid';
-  onItemPress: (item: SearchItem) => void;
+  onItemPress?: (item: SearchItem) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  defaultCategory?: 'all' | FilterCategory;
+  hideCategory?: boolean;
+  plansDescription?: string;
+  selectedIds?: string[];
+  onToggleSelect?: (exerciseId: string) => void;
 };
 
 function keyFor(item: SearchItem): string {
-  return item.kind === 'plan' ? `plan-${item.plan.id}` : `exercise-${item.exercise.id}`;
+  if (item.kind === 'plan') return `plan-${item.plan.id}`;
+  if (item.kind === 'workout') return `workout-${item.workout.id}`;
+  return `exercise-${item.exercise.id}`;
 }
 
 export default function SearchView({
   items,
-  chips,
-  layout,
   onItemPress,
   placeholder,
   autoFocus,
+  defaultCategory = 'all',
+  hideCategory = false,
+  plansDescription,
+  selectedIds,
+  onToggleSelect,
 }: Props) {
   const [query, setQuery] = useState('');
-  const [chip, setChip] = useState(chips[0].value);
+  const [filterCategory, setFilterCategory] = useState<'all' | FilterCategory>(defaultCategory);
+  const [selectedMuscles, setSelectedMuscles] = useState<Muscle[]>([]);
+  const [selectedPlans, setSelectedPlans] = useState<string[]>([]);
+  const [filterVisible, setFilterVisible] = useState(false);
 
-  const results = filterItems(items, query, chip);
-  const isGrid = layout === 'grid';
+  const isSelectable = selectedIds !== undefined && onToggleSelect !== undefined;
+
+  const planNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const item of items) {
+      if (item.kind === 'plan') names.add(item.plan.name);
+      else if (item.kind === 'workout') {
+        names.add(item.workout.planName ?? 'Freestyle Workout');
+      }
+    }
+    return Array.from(names);
+  }, [items]);
+
+  function computeResults(
+    cat: 'all' | FilterCategory,
+    muscles: Muscle[],
+    plans: string[],
+  ): SearchItem[] {
+    const base = filterItems(items, query, cat === 'all' ? 'all' : cat);
+    if (cat === 'plans') {
+      if (plans.length === 0) return base;
+      return base.filter((item) => {
+        if (item.kind === 'plan') return plans.includes(item.plan.name);
+        if (item.kind === 'workout') {
+          return plans.includes(item.workout.planName ?? 'Freestyle Workout');
+        }
+        return false;
+      });
+    }
+    if (muscles.length === 0) return base;
+    return base.filter(
+      (item) =>
+        item.kind === 'exercise' && muscles.includes(item.exercise.muscle),
+    );
+  }
+
+  const results = computeResults(filterCategory, selectedMuscles, selectedPlans);
+  const hasActiveFilters =
+    filterCategory !== defaultCategory ||
+    selectedMuscles.length > 0 ||
+    selectedPlans.length > 0;
 
   return (
     <View style={styles.container}>
       <View style={styles.controls}>
-        <SearchBar
-          value={query}
-          onChangeText={setQuery}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-        />
-        <FilterChips options={chips} selected={chip} onSelect={setChip} />
+        <View style={styles.searchRow}>
+          <View style={styles.searchWrap}>
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+            />
+          </View>
+          <Pressable
+            onPress={() => setFilterVisible(true)}
+            style={[styles.filterBtn, hasActiveFilters && styles.filterBtnActive]}
+            accessibilityLabel="Open filters"
+          >
+            <Ionicons
+              name="options-outline"
+              size={20}
+              color={
+                hasActiveFilters
+                  ? theme.colors.textOnAccent
+                  : theme.colors.textPrimary
+              }
+            />
+          </Pressable>
+        </View>
       </View>
 
       <FlatList
-        key={layout}
         data={results}
         keyExtractor={keyFor}
-        numColumns={isGrid ? 2 : 1}
-        columnWrapperStyle={isGrid ? styles.gridRow : undefined}
+        initialNumToRender={5}
+        maxToRenderPerBatch={5}
         contentContainerStyle={styles.results}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
@@ -65,15 +131,44 @@ export default function SearchView({
           </View>
         }
         renderItem={({ item }) => {
-          if (isGrid) {
-            // the grid only shows exercises
-            if (item.kind !== 'exercise') return null;
-            return (
-              <ExerciseTile exercise={item.exercise} onPress={() => onItemPress(item)} />
-            );
-          }
-          return <ResultRow item={item} onPress={() => onItemPress(item)} />;
+          const checked =
+            isSelectable &&
+            item.kind === 'exercise' &&
+            selectedIds.includes(item.exercise.id);
+
+          return (
+            <ResultRow
+              item={item}
+              selectable={isSelectable && item.kind === 'exercise'}
+              selected={checked}
+              onPress={() => {
+                if (isSelectable && item.kind === 'exercise') {
+                  onToggleSelect(item.exercise.id);
+                } else {
+                  onItemPress?.(item);
+                }
+              }}
+            />
+          );
         }}
+      />
+
+      <FilterSheetModal
+        visible={filterVisible}
+        category={filterCategory === 'all' ? 'exercises' : filterCategory}
+        selectedMuscles={selectedMuscles}
+        planNames={planNames}
+        selectedPlans={selectedPlans}
+        hideCategory={hideCategory}
+        getResultCount={(cat, muscles, plans) =>
+          computeResults(cat, muscles, plans).length
+        }
+        onApply={(cat, muscles, plans) => {
+          setFilterCategory(cat);
+          setSelectedMuscles(muscles);
+          setSelectedPlans(plans);
+        }}
+        onClose={() => setFilterVisible(false)}
       />
     </View>
   );
@@ -81,9 +176,32 @@ export default function SearchView({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  controls: { padding: theme.space.md, gap: theme.space.md },
-  results: { paddingHorizontal: theme.space.md, paddingBottom: theme.space.lg, gap: 12 },
-  gridRow: { justifyContent: 'space-between' },
+  controls: { padding: theme.space.md },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+  },
+  searchWrap: { flex: 1 },
+  filterBtn: {
+    width: theme.minTapHeight,
+    height: theme.minTapHeight,
+    borderRadius: theme.radius.card,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterBtnActive: {
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
+  },
+  results: {
+    paddingHorizontal: theme.space.md,
+    paddingBottom: theme.space.lg,
+    gap: 12,
+  },
   empty: { alignItems: 'center', paddingVertical: 64, gap: theme.space.sm },
   emptyTitle: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 18 },
   emptyText: { color: theme.colors.textSecondary, fontFamily: theme.fonts.regular, fontSize: 14 },

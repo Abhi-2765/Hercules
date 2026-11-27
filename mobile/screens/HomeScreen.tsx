@@ -1,37 +1,118 @@
+import { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../theme';
 import Screen from '../components/layout/Screen';
 import StreakPill from '../components/home/StreakPill';
 import MonthCalendar from '../components/home/MonthlyCalendar';
-import PrimaryBtn from '../components/ui/PrimaryBtn';
 import InProgressCard from '../components/home/InProgressCard';
-import MuscleGrid from '../components/home/MuscleGrid';
+import MuscleGrid, {
+  type WeeklyMuscle,
+  type WeeklyMuscleKey,
+} from '../components/home/MuscleGrid';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import type { TabParamList } from '../types';
+import type { CompositeScreenProps } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useAppDispatch, useAppSelector } from '../store';
+import { selectHistory, type WorkoutRecord } from '../store/historySlice';
+import { selectExercise, stopSession } from '../store/sessionSlice';
+import type { RootStackParamList, TabParamList } from '../types';
 import TopBar from '../components/layout/TopBar';
 
-type Props = BottomTabScreenProps<TabParamList, 'Home'>;
+type Props = CompositeScreenProps<
+  BottomTabScreenProps<TabParamList, 'Home'>,
+  NativeStackScreenProps<RootStackParamList>
+>;
 
-const userName:string = 'Abhiram'; // placeholder 
-const streakDays:number = 27; // placeholder
-const muscles = [
-        { name: 'Chest', trained: true },
-        { name: 'Triceps', trained: true },
-        { name: 'Back', trained: true },
-        { name: 'Biceps', trained: true },
-        { name: 'Legs', trained: true },
-        { name: 'Shoulders', trained: false },
-    ]
+const userName: string = 'Abhiram'; // placeholder
+const streakDays: number = 27; // placeholder
+const WEEKLY_MUSCLES: WeeklyMuscleKey[] = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Biceps',
+  'Triceps',
+  'Legs',
+];
+
+function getStartOfWeekMs(): number {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMon = day === 0 ? 6 : day - 1;
+  const start = new Date(now);
+  start.setDate(now.getDate() - diffToMon);
+  start.setHours(0, 0, 0, 0);
+  return start.getTime();
+}
+
+function getWeeklyMuscles(history: WorkoutRecord[]): WeeklyMuscle[] {
+  const weekStart = getStartOfWeekMs();
+  const trained = new Set<WeeklyMuscleKey>();
+
+  for (const record of history) {
+    if (record.startedAt < weekStart) continue;
+    for (const ex of record.exercises) {
+      const m = ex.muscle.toLowerCase();
+      const n = ex.name.toLowerCase();
+      if (m.includes('chest')) trained.add('Chest');
+      if (m.includes('back')) trained.add('Back');
+      if (m.includes('shoulder')) trained.add('Shoulders');
+      if (m.includes('leg')) trained.add('Legs');
+      if (m.includes('bicep') || n.includes('bicep') || n.includes('curl')) {
+        trained.add('Biceps');
+      }
+      if (m.includes('tricep') || n.includes('tricep') || n.includes('pushdown')) {
+        trained.add('Triceps');
+      }
+      if (m === 'arms' && !n.includes('tricep') && !n.includes('bicep')) {
+        trained.add('Biceps');
+        trained.add('Triceps');
+      }
+    }
+  }
+
+  return WEEKLY_MUSCLES.map((name) => ({
+    name,
+    trained: trained.has(name),
+  }));
+}
 
 export default function HomeScreen({ navigation }: Props) {
+  const dispatch = useAppDispatch();
+  const activeSession = useAppSelector((state) => state.session.active);
+  const history = useAppSelector(selectHistory);
+  const weeklyMuscles = useMemo(() => getWeeklyMuscles(history), [history]);
+
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
   });
 
+  function handleResumeSession() {
+    if (!activeSession) return;
+    if (activeSession.currentIndex !== null) {
+      navigation.navigate('ActiveExercise');
+    } else if (
+      activeSession.planName === null &&
+      activeSession.exercises.length === 1
+    ) {
+      dispatch(selectExercise(0));
+      navigation.navigate('ActiveExercise');
+    } else {
+      navigation.navigate('ActivePlan');
+    }
+  }
+
   return (
-    <Screen header={<TopBar title="Hercules" />}>
+    <Screen
+      header={
+        <TopBar
+          title="Hercules"
+          showBell={false}
+          onSearchPress={() => navigation.navigate('Search')}
+        />
+      }
+    >
         <View style={styles.header}>
         <View>
           <Text style={styles.date}>{today.toUpperCase()}</Text>
@@ -41,12 +122,20 @@ export default function HomeScreen({ navigation }: Props) {
         </View>
         <StreakPill days={streakDays} />
       </View>
+      {activeSession && (
+        <InProgressCard
+          session={activeSession}
+          onResume={handleResumeSession}
+          onEndSession={() => dispatch(stopSession())}
+        />
+      )}
       <View>
         <MonthCalendar
             completedDays={[2, 3, 5, 6, 8, 10, 11]}
             volumeKg={44820}
         />
       </View>
+      <MuscleGrid muscles={weeklyMuscles} />
     </Screen>
   );
 }

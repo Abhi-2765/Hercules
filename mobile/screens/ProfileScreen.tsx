@@ -1,20 +1,436 @@
-import { Text, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import {
+  View,
+  Text,
+  Pressable,
+  Modal,
+  TextInput,
+  Alert,
+  StyleSheet,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Screen from '../components/layout/Screen';
 import TopBar from '../components/layout/TopBar';
 import { theme } from '../theme';
 
+type Unit = 'kg' | 'lb';
+type EditField = 'height' | 'weight' | 'rest' | null;
+
+type RowProps = {
+  label: string;
+  value?: string;
+  mutedValue?: boolean;
+  onPress: () => void;
+};
+
+function SettingRow({ label, value, mutedValue = false, onPress }: RowProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowRight}>
+        {value !== undefined && (
+          <Text style={[styles.rowValue, mutedValue && styles.rowValueMuted]}>
+            {value}
+          </Text>
+        )}
+        <Ionicons
+          name="chevron-forward"
+          size={18}
+          color={theme.colors.textSecondary}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 export default function ProfileScreen() {
+  const [unit, setUnit] = useState<Unit>('kg');
+  const [heightCm, setHeightCm] = useState('175');
+  const [weightVal, setWeightVal] = useState('');
+  const [restSec, setRestSec] = useState('90');
+
+  const [editField, setEditField] = useState<EditField>(null);
+  const [draftVal, setDraftVal] = useState('');
+
+  function openEditor(field: Exclude<EditField, null>) {
+    setEditField(field);
+    if (field === 'height') setDraftVal(heightCm);
+    else if (field === 'weight') setDraftVal(weightVal);
+    else setDraftVal(restSec);
+  }
+
+  function saveEditor() {
+    const cleaned = draftVal.trim();
+    if (editField === 'height' && cleaned) setHeightCm(cleaned);
+    if (editField === 'weight') setWeightVal(cleaned);
+    if (editField === 'rest' && cleaned) setRestSec(cleaned);
+    setEditField(null);
+  }
+
+  const editorMeta =
+    editField === 'height'
+      ? { title: 'Height (cm)', placeholder: '175' }
+      : editField === 'weight'
+        ? { title: `Body weight (${unit})`, placeholder: '72' }
+        : { title: 'Rest timer (seconds)', placeholder: '90' };
+
   return (
     <Screen header={<TopBar title="Profile" showBell={false} />}>
-      <Text style={styles.text}>Profile</Text>
+      <Pressable
+        onPress={() => Alert.alert('Abhiram', '@abhiram\nabhiram@example.com')}
+        style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
+      >
+        <View style={styles.accountLeft}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>AB</Text>
+          </View>
+          <View style={styles.accountInfo}>
+            <Text style={styles.accountName} numberOfLines={1}>
+              Abhiram
+            </Text>
+            <Text style={styles.accountUsername} numberOfLines={1}>
+              @abhiram
+            </Text>
+            <Text style={styles.accountEmail} numberOfLines={1}>
+              abhiram@example.com
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>BODY STATS</Text>
+        <View style={styles.groupCard}>
+          <SettingRow
+            label="Height"
+            value={heightCm ? `${heightCm} cm` : 'Not set'}
+            mutedValue={!heightCm}
+            onPress={() => openEditor('height')}
+          />
+          <View style={styles.divider} />
+          <SettingRow
+            label="Body weight"
+            value={weightVal ? `${weightVal} ${unit}` : 'Not set'}
+            mutedValue={!weightVal}
+            onPress={() => openEditor('weight')}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>PREFERENCES</Text>
+        <View style={styles.groupCard}>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Units</Text>
+            <View style={styles.unitToggle}>
+              <Pressable
+                onPress={() => setUnit('kg')}
+                style={[styles.unitBtn, unit === 'kg' && styles.unitBtnActive]}
+              >
+                <Text
+                  style={[
+                    styles.unitText,
+                    unit === 'kg' && styles.unitTextActive,
+                  ]}
+                >
+                  KG
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setUnit('lb')}
+                style={[styles.unitBtn, unit === 'lb' && styles.unitBtnActive]}
+              >
+                <Text
+                  style={[
+                    styles.unitText,
+                    unit === 'lb' && styles.unitTextActive,
+                  ]}
+                >
+                  LB
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          <SettingRow
+            label="Rest timer"
+            value={`${restSec}s`}
+            onPress={() => openEditor('rest')}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>EXERCISES</Text>
+        <View style={styles.groupCard}>
+          <SettingRow
+            label="My exercises"
+            value="4"
+            mutedValue
+            onPress={() => {}}
+          />
+          <View style={styles.divider} />
+          <SettingRow
+            label="Create custom exercise"
+            onPress={() => {}}
+          />
+        </View>
+      </View>
+
+      <Pressable
+        onPress={() =>
+          Alert.alert('Log out', 'Are you sure you want to log out?', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Log out', style: 'destructive', onPress: () => {} },
+          ])
+        }
+        style={({ pressed }) => [styles.logoutBtn, pressed && styles.pressed]}
+      >
+        <Text style={styles.logoutText}>Log out</Text>
+      </Pressable>
+
+      <Modal
+        visible={editField !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditField(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{editorMeta.title}</Text>
+            <TextInput
+              value={draftVal}
+              onChangeText={(t) => setDraftVal(t.replace(/[^0-9.]/g, ''))}
+              keyboardType="decimal-pad"
+              placeholder={editorMeta.placeholder}
+              placeholderTextColor={theme.colors.textSecondary}
+              autoFocus
+              style={styles.modalInput}
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setEditField(null)}
+                style={styles.modalCancel}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={saveEditor} style={styles.modalSave}>
+                <Text style={styles.modalSaveText}>Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  text: {
+  accountCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.space.md,
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.space.sm,
+  },
+  accountLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 18,
+    letterSpacing: 0.6,
+  },
+  accountInfo: {
+    flex: 1,
+    gap: 1,
+  },
+  accountName: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 18,
+    letterSpacing: -0.2,
+  },
+  accountUsername: {
+    color: theme.colors.accent,
     fontFamily: theme.fonts.medium,
+    fontSize: 13,
+  },
+  accountEmail: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 13,
+  },
+  section: {
+    gap: theme.space.sm,
+  },
+  sectionTitle: {
+    paddingHorizontal: 4,
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 11,
+    letterSpacing: 1,
+  },
+  groupCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+  },
+  row: {
+    minHeight: 56,
+    paddingHorizontal: theme.space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowLabel: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 15,
+  },
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+  },
+  rowValue: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  rowValueMuted: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+  },
+  unitToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  unitBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  unitBtnActive: {
+    backgroundColor: theme.colors.surfaceHigh,
+  },
+  unitText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  unitTextActive: {
+    color: theme.colors.accent,
+  },
+  logoutBtn: {
+    minHeight: 56,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoutText: {
+    color: theme.colors.danger,
+    fontFamily: theme.fonts.medium,
+    fontSize: 15,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 8, 8, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: theme.space.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.space.lg,
+    gap: theme.space.md,
+  },
+  modalTitle: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 17,
+  },
+  modalInput: {
+    minHeight: 48,
+    paddingHorizontal: theme.space.md,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 16,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: theme.space.sm,
+  },
+  modalCancel: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: theme.radius.sm,
+  },
+  modalCancelText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.medium,
+    fontSize: 14,
+  },
+  modalSave: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.accent,
+  },
+  modalSaveText: {
+    color: theme.colors.textOnAccent,
+    fontFamily: theme.fonts.bold,
+    fontSize: 14,
   },
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import SecondaryBtn from '../components/ui/SecondaryBtn';
+import RestTimerCard from '../components/workout/RestTimerCard';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   dropLastSet,
@@ -27,12 +28,6 @@ import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ActiveExercise'>;
-
-function formatRest(sec: number): string {
-  const mins = Math.floor(sec / 60);
-  const secs = sec % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
 
 export default function ActiveExerciseScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
@@ -48,15 +43,6 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     lastSet ? String(lastSet.reps) : '',
   );
   const [inputKey, setInputKey] = useState(0);
-  const [restSec, setRestSec] = useState(0);
-
-  useEffect(() => {
-    if (restSec <= 0) return;
-    const id = setInterval(() => {
-      setRestSec((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [restSec > 0]);
 
   function handleBack() {
     Keyboard.dismiss();
@@ -76,7 +62,6 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     }
     Keyboard.dismiss();
     dispatch(logSet({ weight, reps }));
-    setRestSec(0);
   }
 
   function handleDropSet() {
@@ -236,27 +221,7 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           </View>
         </View>
 
-        <View style={styles.restBar}>
-          <View style={styles.restLeft}>
-            <Ionicons name="timer-outline" size={20} color={theme.colors.accent} />
-            <Text style={styles.restLabel}>REST INTERVAL</Text>
-          </View>
-
-          <View style={styles.restRight}>
-            <Text style={styles.restTimer}>{formatRest(restSec)}</Text>
-            <Pressable
-              onPress={() => setRestSec((prev) => prev + 30)}
-              style={styles.restBtn}
-            >
-              <Text style={styles.restBtnText}>+30s</Text>
-            </Pressable>
-            {restSec > 0 && (
-              <Pressable onPress={() => setRestSec(0)} style={styles.restBtn}>
-                <Text style={styles.restBtnText}>NO REST</Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
+        <RestTimerCard />
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={styles.footer}>
@@ -443,42 +408,6 @@ const styles = StyleSheet.create({
   lastSetStrong: {
     color: theme.colors.textPrimary,
     fontFamily: theme.fonts.bold,
-  },
-  restBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.space.md,
-    paddingVertical: 12,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.card,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  restLeft: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
-  restLabel: {
-    color: theme.colors.textSecondary,
-    fontFamily: theme.fonts.bold,
-    fontSize: 11,
-    letterSpacing: 0.8,
-  },
-  restRight: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
-  restTimer: {
-    color: theme.colors.accent,
-    fontFamily: theme.fonts.bold,
-    fontSize: 16,
-    fontVariant: ['tabular-nums'],
-  },
-  restBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surfaceHigh,
-  },
-  restBtnText: {
-    color: theme.colors.textPrimary,
-    fontFamily: theme.fonts.bold,
-    fontSize: 11,
   },
   finishBtn: {
     minHeight: 64,

@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ExerciseChart from '../components/history/ExerciseChart';
 import MetricSheetModal from '../components/history/MetricSheetModal';
+import PrimaryBtn from '../components/ui/PrimaryBtn';
+import SecondaryBtn from '../components/ui/SecondaryBtn';
 import {
   METRIC_OPTIONS,
   RANGE_OPTIONS,
@@ -17,8 +19,9 @@ import {
   type MetricKey,
   type RangeKey,
 } from '../lib/exerciseAnalytics';
-import { useAppSelector } from '../store';
+import { useAppDispatch, useAppSelector } from '../store';
 import { selectHistory } from '../store/historySlice';
+import { selectExercise, startSession } from '../store/sessionSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
 
@@ -30,7 +33,8 @@ function formatMuscleLabel(muscle: string): string {
 }
 
 export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
-  const { exerciseName, muscle } = route.params;
+  const { exerciseName, muscle, preview = false } = route.params;
+  const dispatch = useAppDispatch();
   const history = useAppSelector(selectHistory);
 
   const [metric, setMetric] = useState<MetricKey>('maxWeight');
@@ -38,6 +42,31 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   const [sheetVisible, setSheetVisible] = useState(false);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  const [showAllLogs, setShowAllLogs] = useState(!preview);
+
+  useEffect(() => {
+    setShowAllLogs(!preview);
+  }, [preview]);
+
+  function handleStartExercise() {
+    dispatch(
+      startSession({
+        planName: null,
+        exercises: [
+          {
+            name: exerciseName,
+            muscle: muscle.toUpperCase(),
+            targetSets: 3,
+            targetReps: '8-12',
+            sets: [],
+            completed: false,
+          },
+        ],
+      }),
+    );
+    dispatch(selectExercise(0));
+    navigation.navigate('ActiveExercise');
+  }
 
   const allSessions = useMemo(
     () => getExerciseSessions(history, exerciseName),
@@ -81,6 +110,9 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
     : { text: 'No sessions logged yet', tone: 'neutral' as const };
 
   const reversedLogs = useMemo(() => [...sessions].reverse(), [sessions]);
+  const visibleLogs = showAllLogs
+    ? reversedLogs.slice(0, 5)
+    : reversedLogs.slice(0, 3);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
@@ -178,13 +210,15 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
 
         <View style={styles.logsSection}>
           <View style={styles.logsHeader}>
-            <Text style={styles.logsTitle}>All logs</Text>
+            <Text style={styles.logsTitle}>
+              {showAllLogs ? 'All logs' : 'Recent logs'}
+            </Text>
             <Text style={styles.logsCount}>
               {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
             </Text>
           </View>
 
-          {reversedLogs.length === 0 ? (
+          {visibleLogs.length === 0 ? (
             <View style={styles.emptyLogs}>
               <Text style={styles.emptyLogsText}>
                 No logged sets for {exerciseName} in this range.
@@ -192,7 +226,7 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
             </View>
           ) : (
             <View style={styles.logsList}>
-              {reversedLogs.map((item) => {
+              {visibleLogs.map((item) => {
                 const isPr = item.id === allTimePeakId;
                 return (
                   <View key={item.id} style={styles.logCard}>
@@ -222,8 +256,26 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
               })}
             </View>
           )}
+
+          {!showAllLogs && (
+            <SecondaryBtn
+              title="View History"
+              icon="time-outline"
+              variant="dashed"
+              onPress={() => setShowAllLogs(true)}
+              style={styles.viewHistoryBtn}
+            />
+          )}
         </View>
       </ScrollView>
+
+      <View style={styles.footer}>
+        <PrimaryBtn
+          title="Start Exercise"
+          icon="play"
+          onPress={handleStartExercise}
+        />
+      </View>
 
       <MetricSheetModal
         visible={sheetVisible}
@@ -448,5 +500,14 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontFamily: theme.fonts.regular,
     fontSize: 14,
+  },
+  viewHistoryBtn: {
+    marginTop: theme.space.xs,
+  },
+  footer: {
+    padding: theme.space.md,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
   },
 });

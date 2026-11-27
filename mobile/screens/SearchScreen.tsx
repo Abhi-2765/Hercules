@@ -15,12 +15,6 @@ const items: SearchItem[] = [
   ...exercises.map((exercise): SearchItem => ({ kind: 'exercise', exercise })),
 ];
 
-const chips = [
-  { value: 'all', label: 'All' },
-  { value: 'plans', label: 'Plans' },
-  { value: 'exercises', label: 'Exercises' },
-];
-
 export default function SearchScreen({ navigation }: Props) {
   function handleBack() {
     Keyboard.dismiss();
@@ -32,12 +26,18 @@ export default function SearchScreen({ navigation }: Props) {
       <BackHeader title="Search" onBack={handleBack} />
       <SearchView
         items={items}
-        chips={chips}
-        layout="list"
         placeholder="Search exercises or plans"
         autoFocus
-        onItemPress={() => {
-          // TODO: plan -> Plan detail, exercise -> single-exercise log
+        onItemPress={(item) => {
+          if (item.kind === 'plan') {
+            navigation.navigate('PlanDetail', { planId: item.plan.id });
+          } else if (item.kind === 'exercise') {
+            navigation.navigate('ExerciseAnalytics', {
+              exerciseName: item.exercise.name,
+              muscle: item.exercise.muscle,
+              preview: true,
+            });
+          }
         }}
       />
     </Screen>

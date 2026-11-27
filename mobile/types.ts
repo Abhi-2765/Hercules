@@ -14,6 +14,6 @@ export type RootStackParamList = {
   NewPlan: { planId?: string } | undefined;
   ActivePlan: undefined;
   ActiveExercise: undefined;
-  ExerciseAnalytics: { exerciseName: string; muscle: string };
+  ExerciseAnalytics: { exerciseName: string; muscle: string; preview?: boolean };
   WorkoutHistoryDetail: { workoutId: string };
 };

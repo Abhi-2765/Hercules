@@ -2,7 +2,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../ui/Card';
 import type { SearchItem } from '../../lib/search';
-import { capitalize, formatExerciseCount, formatLastUsed } from '../../lib/format';
+import { capitalize, formatExerciseCount } from '../../lib/format';
 import { theme } from '../../theme';
 
 type Props = {
@@ -12,20 +12,6 @@ type Props = {
   selected?: boolean;
 };
 
-function formatWorkoutSubtitle(item: Extract<SearchItem, { kind: 'workout' }>): string {
-  const { startedAt, endedAt, exercises } = item.workout;
-  const date = new Date(startedAt).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-  const mins = Math.max(1, Math.round((endedAt - startedAt) / 60000));
-  const volume = exercises.reduce(
-    (sum, ex) => sum + ex.sets.reduce((s, set) => s + set.weight * set.reps, 0),
-    0,
-  );
-  return `${date} • ${exercises.length} exercises • ${mins}m • ${Math.round(volume)} kg`;
-}
-
 export default function ResultRow({ item, onPress, selectable = false, selected = false }: Props) {
   let title: string;
   let subtitle: string;
@@ -34,12 +20,12 @@ export default function ResultRow({ item, onPress, selectable = false, selected 
 
   if (item.kind === 'plan') {
     title = item.plan.name;
-    subtitle = `${formatExerciseCount(item.plan.exerciseCount)} • ${formatLastUsed(item.plan.lastUsedAt)}`;
+    subtitle = formatExerciseCount(item.plan.exerciseCount);
     icon = 'clipboard-outline';
     badge = 'PLAN';
   } else if (item.kind === 'workout') {
     title = item.workout.planName ?? 'Freestyle Workout';
-    subtitle = formatWorkoutSubtitle(item);
+    subtitle = formatExerciseCount(item.workout.exercises.length);
     icon = 'calendar-outline';
     badge = 'LOG';
   } else {

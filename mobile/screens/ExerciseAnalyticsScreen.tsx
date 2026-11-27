@@ -43,6 +43,7 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [showAllLogs, setShowAllLogs] = useState(!preview);
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   useEffect(() => {
     setShowAllLogs(!preview);
@@ -228,29 +229,73 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
             <View style={styles.logsList}>
               {visibleLogs.map((item) => {
                 const isPr = item.id === allTimePeakId;
+                const isExpanded = expandedLogId === item.id;
                 return (
-                  <View key={item.id} style={styles.logCard}>
-                    <View style={styles.logLeft}>
-                      <Text style={styles.logBest}>
-                        {formatMetricValue(item.bestSet.weight)} kg ×{' '}
-                        {item.bestSet.reps}
-                      </Text>
-                      <Text style={styles.logMeta}>
-                        {item.setCount} {item.setCount === 1 ? 'set' : 'sets'} ·{' '}
-                        {item.volume.toLocaleString('en-US')} kg volume
-                      </Text>
-                    </View>
+                  <View key={item.id} style={styles.logGroup}>
+                    <Pressable
+                      onPress={() =>
+                        setExpandedLogId((prev) =>
+                          prev === item.id ? null : item.id,
+                        )
+                      }
+                      style={[
+                        styles.logCard,
+                        isExpanded && styles.logCardExpanded,
+                      ]}
+                    >
+                      <View style={styles.logLeft}>
+                        <Text style={styles.logBest}>
+                          {formatMetricValue(item.bestSet.weight)} kg ×{' '}
+                          {item.bestSet.reps}
+                        </Text>
+                        <Text style={styles.logMeta}>
+                          {item.setCount} {item.setCount === 1 ? 'set' : 'sets'} ·{' '}
+                          {item.volume.toLocaleString('en-US')} kg volume
+                        </Text>
+                      </View>
 
-                    <View style={styles.logRight}>
-                      <Text style={styles.logDate}>
-                        {formatShortDate(item.startedAt)}
-                      </Text>
-                      {isPr && (
-                        <View style={styles.prBadge}>
-                          <Text style={styles.prBadgeText}>PR</Text>
+                      <View style={styles.logRight}>
+                        <Text style={styles.logDate}>
+                          {formatShortDate(item.startedAt)}
+                        </Text>
+                        <View style={styles.logBadges}>
+                          {isPr && (
+                            <View style={styles.prBadge}>
+                              <Text style={styles.prBadgeText}>PR</Text>
+                            </View>
+                          )}
+                          <Ionicons
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                            size={16}
+                            color={theme.colors.textSecondary}
+                          />
                         </View>
-                      )}
-                    </View>
+                      </View>
+                    </Pressable>
+
+                    {isExpanded && (
+                      <View style={styles.setsList}>
+                        {item.sets.map((set, idx) => (
+                          <View key={idx} style={styles.loggedRow}>
+                            <Text style={styles.loggedSetNum}>
+                              SET {idx + 1}
+                            </Text>
+                            <View style={styles.loggedRight}>
+                              <View style={styles.metricPair}>
+                                <Text style={styles.loggedVal}>
+                                  {set.weight}
+                                </Text>
+                                <Text style={styles.loggedUnit}>KG</Text>
+                              </View>
+                              <View style={styles.metricPair}>
+                                <Text style={styles.loggedVal}>{set.reps}</Text>
+                                <Text style={styles.loggedUnit}>REPS</Text>
+                              </View>
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 );
               })}
@@ -445,6 +490,9 @@ const styles = StyleSheet.create({
   logsList: {
     gap: theme.space.sm,
   },
+  logGroup: {
+    gap: 6,
+  },
   logCard: {
     padding: theme.space.md,
     borderRadius: theme.radius.card,
@@ -454,6 +502,57 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  logCardExpanded: {
+    borderColor: theme.colors.accent,
+  },
+  logBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  setsList: {
+    gap: 6,
+    paddingLeft: theme.space.sm,
+  },
+  loggedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.space.md,
+    paddingVertical: 12,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  loggedSetNum: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 13,
+    width: 56,
+  },
+  loggedRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.md,
+  },
+  metricPair: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  loggedVal: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 18,
+    fontVariant: ['tabular-nums'],
+  },
+  loggedUnit: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.6,
   },
   logLeft: {
     flex: 1,

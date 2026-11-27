@@ -53,19 +53,24 @@ function getWeeklyMuscles(history: WorkoutRecord[]): WeeklyMuscle[] {
     for (const ex of record.exercises) {
       const m = ex.muscle.toLowerCase();
       const n = ex.name.toLowerCase();
-      if (m.includes('chest')) trained.add('Chest');
-      if (m.includes('back')) trained.add('Back');
-      if (m.includes('shoulder')) trained.add('Shoulders');
-      if (m.includes('leg')) trained.add('Legs');
-      if (m.includes('bicep') || n.includes('bicep') || n.includes('curl')) {
+      if (m.includes('chest')) {
+        trained.add('Chest');
+      } else if (m.includes('back')) {
+        trained.add('Back');
+      } else if (m.includes('shoulder')) {
+        trained.add('Shoulders');
+      } else if (m.includes('leg')) {
+        trained.add('Legs');
+      } else if (m.includes('bicep')) {
         trained.add('Biceps');
-      }
-      if (m.includes('tricep') || n.includes('tricep') || n.includes('pushdown')) {
+      } else if (m.includes('tricep')) {
         trained.add('Triceps');
-      }
-      if (m === 'arms' && !n.includes('tricep') && !n.includes('bicep')) {
-        trained.add('Biceps');
-        trained.add('Triceps');
+      } else if (m === 'arms') {
+        if (n.includes('tricep') || n.includes('pushdown')) {
+          trained.add('Triceps');
+        } else if (n.includes('bicep') || n.includes('curl')) {
+          trained.add('Biceps');
+        }
       }
     }
   }

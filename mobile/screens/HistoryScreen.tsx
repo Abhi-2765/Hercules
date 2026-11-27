@@ -6,9 +6,11 @@ import Screen from '../components/layout/Screen';
 import TopBar from '../components/layout/TopBar';
 import SearchView from '../components/search/SearchView';
 import { exercises } from '../data/exercises';
+import type { Plan } from '../data/plans';
 import type { SearchItem } from '../lib/search';
 import { useAppSelector } from '../store';
 import { selectHistory } from '../store/historySlice';
+import { selectPlans } from '../store/plansSlice';
 import type { RootStackParamList, TabParamList } from '../types';
 
 type Props = CompositeScreenProps<
@@ -23,14 +25,37 @@ const exerciseItems: SearchItem[] = exercises.map((exercise) => ({
 
 export default function HistoryScreen({ navigation }: Props) {
   const history = useAppSelector(selectHistory);
+  const plans = useAppSelector(selectPlans);
 
-  const items = useMemo<SearchItem[]>(
-    () => [
-      ...history.map((workout): SearchItem => ({ kind: 'workout', workout })),
-      ...exerciseItems,
-    ],
-    [history],
-  );
+  const items = useMemo<SearchItem[]>(() => {
+    const planMap = new Map<string, Plan>();
+    for (const p of plans) {
+      planMap.set(p.name.trim().toLowerCase(), p);
+    }
+
+    for (const w of history) {
+      const name = w.planName ?? 'Freestyle Workout';
+      const key = name.trim().toLowerCase();
+      if (!planMap.has(key)) {
+        planMap.set(key, {
+          id: `history-${key}`,
+          name,
+          exerciseCount: w.exercises.length,
+          lastUsedAt: null,
+          exercises: [],
+        });
+      }
+    }
+
+    const planItems: SearchItem[] = Array.from(planMap.values()).map(
+      (plan) => ({
+        kind: 'plan',
+        plan,
+      }),
+    );
+
+    return [...planItems, ...exerciseItems];
+  }, [history, plans]);
 
   return (
     <Screen
@@ -40,13 +65,16 @@ export default function HistoryScreen({ navigation }: Props) {
       <SearchView
         items={items}
         defaultCategory="exercises"
-        placeholder="Search exercises or workouts"
-        plansDescription="Viewing your logged workout sessions and splits."
+        placeholder="Search exercises or plans"
         onItemPress={(item) => {
           if (item.kind === 'exercise') {
             navigation.navigate('ExerciseAnalytics', {
               exerciseName: item.exercise.name,
               muscle: item.exercise.muscle,
+            });
+          } else if (item.kind === 'plan') {
+            navigation.navigate('PlanHistory', {
+              planName: item.plan.name,
             });
           }
         }}

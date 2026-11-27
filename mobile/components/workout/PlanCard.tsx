@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from '../ui/Card';
 import type { Plan } from '../../data/plans';
 import { theme } from '../../theme';
-import { formatLastUsed, formatExerciseCount } from '../../lib/format';
+import { formatExerciseCount } from '../../lib/format';
 
 type Props = {
   plan: Plan;
@@ -25,7 +25,7 @@ export default function PlanCard({ plan, onPress }: Props) {
               {plan.name}
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
-              {formatExerciseCount(plan.exerciseCount)} • {formatLastUsed(plan.lastUsedAt)}
+              {formatExerciseCount(plan.exerciseCount)}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />

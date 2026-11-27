@@ -1,4 +1,5 @@
 import type { WorkoutRecord } from '../store/historySlice';
+import type { LoggedSet } from '../store/sessionSlice';
 
 export type MetricKey = 'maxWeight' | 'volume' | 'estimated1RM';
 export type RangeKey = '1M' | '3M' | '1Y' | 'ALL';
@@ -11,6 +12,7 @@ export type ExerciseSessionPoint = {
   estimated1RM: number;
   bestSet: { weight: number; reps: number };
   setCount: number;
+  sets: LoggedSet[];
 };
 
 export const METRIC_OPTIONS: {
@@ -129,6 +131,7 @@ export function getExerciseSessions(
       estimated1RM: Math.round(estimated1RM * 10) / 10,
       bestSet,
       setCount: match.sets.length,
+      sets: match.sets,
     });
   }
 

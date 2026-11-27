@@ -15,6 +15,7 @@ import { theme } from '../theme';
 
 type Unit = 'kg' | 'lb';
 type EditField = 'height' | 'weight' | 'rest' | null;
+type FeedbackType = 'bug' | 'feature';
 
 type RowProps = {
   label: string;
@@ -54,6 +55,20 @@ export default function ProfileScreen() {
 
   const [editField, setEditField] = useState<EditField>(null);
   const [draftVal, setDraftVal] = useState('');
+
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<FeedbackType>('bug');
+  const [feedbackTitle, setFeedbackTitle] = useState('');
+  const [feedbackDetails, setFeedbackDetails] = useState('');
+
+  function handleSubmitFeedback() {
+    if (!feedbackTitle.trim() || !feedbackDetails.trim()) return;
+    const label = feedbackType === 'bug' ? 'bug report' : 'feature request';
+    setFeedbackOpen(false);
+    setFeedbackTitle('');
+    setFeedbackDetails('');
+    Alert.alert('Thank you!', `Your ${label} has been submitted.`);
+  }
 
   function openEditor(field: Exclude<EditField, null>) {
     setEditField(field);
@@ -182,6 +197,16 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>FEEDBACK</Text>
+        <View style={styles.groupCard}>
+          <SettingRow
+            label="Report a bug or request feature"
+            onPress={() => setFeedbackOpen(true)}
+          />
+        </View>
+      </View>
+
       <Pressable
         onPress={() =>
           Alert.alert('Log out', 'Are you sure you want to log out?', [
@@ -223,6 +248,110 @@ export default function ProfileScreen() {
                 <Text style={styles.modalSaveText}>Save</Text>
               </Pressable>
             </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={feedbackOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFeedbackOpen(false)}
+      >
+        <View style={styles.feedbackOverlay}>
+          <Pressable
+            style={styles.feedbackBackdrop}
+            onPress={() => setFeedbackOpen(false)}
+          />
+          <View style={styles.feedbackSheet}>
+            <View style={styles.feedbackHeader}>
+              <Text style={styles.modalTitle}>Send Feedback</Text>
+              <Pressable
+                onPress={() => setFeedbackOpen(false)}
+                hitSlop={8}
+                accessibilityLabel="Close feedback form"
+              >
+                <Ionicons
+                  name="close"
+                  size={20}
+                  color={theme.colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.typeToggle}>
+              <Pressable
+                onPress={() => setFeedbackType('bug')}
+                style={[
+                  styles.typeBtn,
+                  feedbackType === 'bug' && styles.typeBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    feedbackType === 'bug' && styles.typeTextActive,
+                  ]}
+                >
+                  BUG REPORT
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setFeedbackType('feature')}
+                style={[
+                  styles.typeBtn,
+                  feedbackType === 'feature' && styles.typeBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    feedbackType === 'feature' && styles.typeTextActive,
+                  ]}
+                >
+                  FEATURE REQUEST
+                </Text>
+              </Pressable>
+            </View>
+
+            <TextInput
+              value={feedbackTitle}
+              onChangeText={setFeedbackTitle}
+              placeholder={
+                feedbackType === 'bug'
+                  ? 'Short summary of the issue'
+                  : 'Feature title'
+              }
+              placeholderTextColor={theme.colors.textSecondary}
+              style={styles.modalInput}
+            />
+
+            <TextInput
+              value={feedbackDetails}
+              onChangeText={setFeedbackDetails}
+              placeholder={
+                feedbackType === 'bug'
+                  ? 'What happened and how can we reproduce it?'
+                  : 'Describe what you would like to see...'
+              }
+              placeholderTextColor={theme.colors.textSecondary}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              style={[styles.modalInput, styles.feedbackTextarea]}
+            />
+
+            <Pressable
+              onPress={handleSubmitFeedback}
+              disabled={!feedbackTitle.trim() || !feedbackDetails.trim()}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                (!feedbackTitle.trim() || !feedbackDetails.trim()) &&
+                  styles.submitBtnDisabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.submitText}>Submit</Text>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -432,5 +561,75 @@ const styles = StyleSheet.create({
     color: theme.colors.textOnAccent,
     fontFamily: theme.fonts.bold,
     fontSize: 14,
+  },
+  feedbackOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(8, 8, 8, 0.78)',
+  },
+  feedbackBackdrop: {
+    flex: 1,
+  },
+  feedbackSheet: {
+    backgroundColor: theme.colors.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.space.lg,
+    paddingBottom: theme.space.xl,
+    gap: theme.space.md,
+  },
+  feedbackHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  typeToggle: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: theme.radius.card,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  typeBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: theme.radius.sm,
+    alignItems: 'center',
+  },
+  typeBtnActive: {
+    backgroundColor: theme.colors.accent,
+  },
+  typeText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  typeTextActive: {
+    color: theme.colors.textOnAccent,
+  },
+  feedbackTextarea: {
+    minHeight: 100,
+    paddingTop: 12,
+  },
+  submitBtn: {
+    minHeight: 50,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitBtnDisabled: {
+    opacity: 0.4,
+  },
+  submitText: {
+    color: theme.colors.textOnAccent,
+    fontFamily: theme.fonts.bold,
+    fontSize: 15,
   },
 });

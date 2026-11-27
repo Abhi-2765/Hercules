@@ -18,9 +18,10 @@ import Card from '../components/ui/Card';
 import SecondaryBtn from '../components/ui/SecondaryBtn';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import ExercisePickerModal from '../components/workout/ExercisePickerModal';
-import { exercises as allExercises, type Exercise } from '../data/exercises';
+import type { Exercise } from '../data/exercises';
 import { capitalize } from '../lib/format';
 import { useAppDispatch, useAppSelector } from '../store';
+import { selectAllExercises } from '../store/exercisesSlice';
 import { addPlan, updatePlan, selectPlans, selectPlanById } from '../store/plansSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
@@ -31,6 +32,7 @@ export default function NewPlanScreen({ route, navigation }: Props) {
   const planId = route.params?.planId;
   const dispatch = useAppDispatch();
   const existingPlans = useAppSelector(selectPlans);
+  const allExercises = useAppSelector(selectAllExercises);
   const editingPlan = useAppSelector((state) =>
     planId ? selectPlanById(state, planId) : undefined,
   );

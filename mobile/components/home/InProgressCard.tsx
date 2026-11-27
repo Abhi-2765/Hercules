@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { View, Text, Pressable, Alert, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from '../ui/Card';
+import {
+  formatSetSummary,
+  resolveExerciseTracking,
+} from '../../lib/exerciseTracking';
+import { useAppSelector } from '../../store';
+import { selectAllExercises } from '../../store/exercisesSlice';
 import type { ActiveSession, LoggedSet } from '../../store/sessionSlice';
 import { theme } from '../../theme';
 
@@ -42,8 +48,12 @@ export default function InProgressCard({
       ? session.exercises[session.currentIndex]
       : session.exercises.find((e) => !e.completed) ?? session.exercises[0];
 
+  const allExercises = useAppSelector(selectAllExercises);
   const lastSet: LoggedSet | undefined =
     activeExercise?.sets[activeExercise.sets.length - 1];
+  const lastSetTracking = activeExercise
+    ? resolveExerciseTracking(activeExercise.name, allExercises, activeExercise)
+    : null;
 
   function handleMorePress() {
     Alert.alert(
@@ -86,11 +96,15 @@ export default function InProgressCard({
         </Text>
       )}
 
-      {lastSet && (
+      {lastSet && lastSetTracking && (
         <Text style={styles.prevSet}>
           Previous set:{' '}
           <Text style={styles.prevSetStrong}>
-            {lastSet.weight} kg × {lastSet.reps}
+            {formatSetSummary(
+              lastSet,
+              lastSetTracking.trackingType,
+              lastSetTracking.distanceUnit,
+            )}
           </Text>
         </Text>
       )}

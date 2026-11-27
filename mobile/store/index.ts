@@ -3,12 +3,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import sessionReducer from './sessionSlice';
 import plansReducer from './plansSlice';
 import historyReducer from './historySlice';
+import exercisesReducer from './exercisesSlice';
 
 export const store = configureStore({
   reducer: {
     session: sessionReducer,
     plans: plansReducer,
     history: historyReducer,
+    exercises: exercisesReducer,
   },
 });
 

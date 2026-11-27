@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -16,33 +16,77 @@ import Screen from '../components/layout/Screen';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import SecondaryBtn from '../components/ui/SecondaryBtn';
 import RestTimerCard from '../components/workout/RestTimerCard';
+import {
+  formatSetSummary,
+  resolveExerciseTracking,
+} from '../lib/exerciseTracking';
 import { useAppDispatch, useAppSelector } from '../store';
+import { selectAllExercises } from '../store/exercisesSlice';
 import {
   dropLastSet,
   finishExercise,
   logSet,
   selectCurrentExercise,
   stopSession,
+  type LoggedSet,
 } from '../store/sessionSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ActiveExercise'>;
 
+function splitDuration(sec?: number): { mins: string; secs: string } {
+  if (!sec || sec <= 0) return { mins: '', secs: '' };
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return { mins: String(m), secs: String(s).padStart(2, '0') };
+}
+
 export default function ActiveExerciseScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
   const session = useAppSelector((state) => state.session.active);
   const exercise = useAppSelector(selectCurrentExercise);
+  const allExercises = useAppSelector(selectAllExercises);
   const isFromPlan = session?.planName !== null;
 
+  const { trackingType, distanceUnit } = useMemo(
+    () =>
+      resolveExerciseTracking(
+        exercise?.name ?? '',
+        allExercises,
+        exercise ?? undefined,
+      ),
+    [exercise, allExercises],
+  );
+
   const lastSet = exercise?.sets[exercise.sets.length - 1];
+  const initialDur = splitDuration(lastSet?.durationSec);
+
   const [weightText, setWeightText] = useState(
-    lastSet ? String(lastSet.weight) : '',
+    lastSet?.weight ? String(lastSet.weight) : '',
   );
   const [repsText, setRepsText] = useState(
-    lastSet ? String(lastSet.reps) : '',
+    lastSet?.reps ? String(lastSet.reps) : '',
+  );
+  const [showExtraWeight, setShowExtraWeight] = useState(
+    Boolean(lastSet?.weight && lastSet.weight > 0),
+  );
+  const [minsText, setMinsText] = useState(initialDur.mins);
+  const [secsText, setSecsText] = useState(initialDur.secs);
+  const [distanceText, setDistanceText] = useState(
+    lastSet?.distance ? String(lastSet.distance) : '',
   );
   const [inputKey, setInputKey] = useState(0);
+
+  function applySetToInputs(set?: LoggedSet) {
+    const dur = splitDuration(set?.durationSec);
+    setWeightText(set?.weight ? String(set.weight) : '');
+    setRepsText(set?.reps ? String(set.reps) : '');
+    setShowExtraWeight(Boolean(set?.weight && set.weight > 0));
+    setMinsText(dur.mins);
+    setSecsText(dur.secs);
+    setDistanceText(set?.distance ? String(set.distance) : '');
+  }
 
   function handleBack() {
     Keyboard.dismiss();
@@ -54,14 +98,70 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
   }
 
   function handleNextSet() {
-    const weight = parseFloat(weightText);
-    const reps = parseInt(repsText, 10);
-    if (Number.isNaN(weight) || weight <= 0 || Number.isNaN(reps) || reps <= 0) {
-      Alert.alert('Invalid Set', 'Enter a valid weight and rep count.');
+    if (trackingType === 'weight_reps') {
+      const weight = parseFloat(weightText);
+      const reps = parseInt(repsText, 10);
+      if (Number.isNaN(weight) || weight <= 0 || Number.isNaN(reps) || reps <= 0) {
+        Alert.alert('Invalid Set', 'Enter a valid weight and rep count.');
+        return;
+      }
+      Keyboard.dismiss();
+      dispatch(logSet({ weight, reps }));
+      return;
+    }
+
+    if (trackingType === 'reps_only') {
+      const reps = parseInt(repsText, 10);
+      if (Number.isNaN(reps) || reps <= 0) {
+        Alert.alert('Invalid Set', 'Enter a valid rep count.');
+        return;
+      }
+      const extraWeight =
+        showExtraWeight && weightText.trim() !== ''
+          ? parseFloat(weightText)
+          : 0;
+      if (showExtraWeight && weightText.trim() !== '' && (Number.isNaN(extraWeight) || extraWeight < 0)) {
+        Alert.alert('Invalid Weight', 'Enter a valid extra weight.');
+        return;
+      }
+      Keyboard.dismiss();
+      dispatch(
+        logSet(extraWeight > 0 ? { reps, weight: extraWeight } : { reps }),
+      );
+      return;
+    }
+
+    const mins = minsText.trim() === '' ? 0 : parseInt(minsText, 10);
+    const secs = secsText.trim() === '' ? 0 : parseInt(secsText, 10);
+    if (
+      Number.isNaN(mins) ||
+      mins < 0 ||
+      Number.isNaN(secs) ||
+      secs < 0 ||
+      secs >= 60
+    ) {
+      Alert.alert('Invalid Time', 'Enter valid minutes and seconds (00–59).');
+      return;
+    }
+    const durationSec = mins * 60 + secs;
+    if (durationSec <= 0) {
+      Alert.alert('Invalid Time', 'Duration must be greater than 0.');
+      return;
+    }
+
+    if (trackingType === 'duration') {
+      Keyboard.dismiss();
+      dispatch(logSet({ durationSec }));
+      return;
+    }
+
+    const distance = parseFloat(distanceText);
+    if (Number.isNaN(distance) || distance <= 0) {
+      Alert.alert('Invalid Distance', `Enter a valid distance in ${distanceUnit}.`);
       return;
     }
     Keyboard.dismiss();
-    dispatch(logSet({ weight, reps }));
+    dispatch(logSet({ distance, durationSec }));
   }
 
   function handleDropSet() {
@@ -69,11 +169,9 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     if (exercise.sets.length > 0) {
       const prevSet = exercise.sets[exercise.sets.length - 2];
       dispatch(dropLastSet());
-      setWeightText(prevSet ? String(prevSet.weight) : '');
-      setRepsText(prevSet ? String(prevSet.reps) : '');
+      applySetToInputs(prevSet);
     } else {
-      setWeightText('');
-      setRepsText('');
+      applySetToInputs(undefined);
     }
     setInputKey((k) => k + 1);
   }
@@ -154,19 +252,11 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           <View style={styles.loggedList}>
             {exercise.sets.map((s, idx) => (
               <View key={idx} style={styles.loggedRow}>
-                <View style={styles.loggedLeft}>
-                  <Text style={styles.loggedSetNum}>SET {idx + 1}</Text>
-                  <View style={styles.metricPair}>
-                    <Text style={styles.loggedVal}>{s.weight}</Text>
-                    <Text style={styles.loggedUnit}>KG</Text>
-                  </View>
-                </View>
-
+                <Text style={styles.loggedSetNum}>SET {idx + 1}</Text>
                 <View style={styles.loggedRight}>
-                  <View style={styles.metricPair}>
-                    <Text style={styles.loggedVal}>{s.reps}</Text>
-                    <Text style={styles.loggedUnit}>REPS</Text>
-                  </View>
+                  <Text style={styles.loggedVal}>
+                    {formatSetSummary(s, trackingType, distanceUnit)}
+                  </Text>
                   <Ionicons
                     name="checkmark-circle"
                     size={22}
@@ -192,33 +282,164 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
             </Pressable>
           </View>
 
-          <View style={styles.inputsGrid}>
-            <View style={styles.inputBox}>
-              <Text style={styles.inputLabel}>WEIGHT (KG)</Text>
-              <TextInput
-                key={`weight-${inputKey}`}
-                defaultValue={weightText}
-                onChangeText={setWeightText}
-                placeholder="0.0"
-                placeholderTextColor={theme.colors.textSecondary}
-                keyboardType="decimal-pad"
-                style={styles.bigInput}
-              />
-            </View>
+          {trackingType === 'weight_reps' && (
+            <View style={styles.inputsGrid}>
+              <View style={styles.inputBox}>
+                <Text style={styles.inputLabel}>WEIGHT (KG)</Text>
+                <TextInput
+                  key={`weight-${inputKey}`}
+                  defaultValue={weightText}
+                  onChangeText={setWeightText}
+                  placeholder="0.0"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="decimal-pad"
+                  style={styles.bigInput}
+                />
+              </View>
 
-            <View style={styles.inputBox}>
-              <Text style={styles.inputLabel}>REPS</Text>
-              <TextInput
-                key={`reps-${inputKey}`}
-                defaultValue={repsText}
-                onChangeText={setRepsText}
-                placeholder="0"
-                placeholderTextColor={theme.colors.textSecondary}
-                keyboardType="number-pad"
-                style={styles.bigInput}
-              />
+              <View style={styles.inputBox}>
+                <Text style={styles.inputLabel}>REPS</Text>
+                <TextInput
+                  key={`reps-${inputKey}`}
+                  defaultValue={repsText}
+                  onChangeText={setRepsText}
+                  placeholder="0"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="number-pad"
+                  style={styles.bigInput}
+                />
+              </View>
             </View>
-          </View>
+          )}
+
+          {trackingType === 'reps_only' && (
+            <View style={styles.repsOnlyWrap}>
+              <View style={styles.inputsGrid}>
+                <View style={styles.inputBox}>
+                  <Text style={styles.inputLabel}>REPS</Text>
+                  <TextInput
+                    key={`reps-only-${inputKey}`}
+                    defaultValue={repsText}
+                    onChangeText={setRepsText}
+                    placeholder="0"
+                    placeholderTextColor={theme.colors.textSecondary}
+                    keyboardType="number-pad"
+                    style={styles.bigInput}
+                  />
+                </View>
+
+                {showExtraWeight && (
+                  <View style={styles.inputBox}>
+                    <Text style={styles.inputLabel}>EXTRA WEIGHT (KG)</Text>
+                    <TextInput
+                      key={`extra-weight-${inputKey}`}
+                      defaultValue={weightText}
+                      onChangeText={setWeightText}
+                      placeholder="0.0"
+                      placeholderTextColor={theme.colors.textSecondary}
+                      keyboardType="decimal-pad"
+                      style={styles.bigInput}
+                    />
+                  </View>
+                )}
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  if (showExtraWeight) {
+                    setWeightText('');
+                  }
+                  setShowExtraWeight((v) => !v);
+                }}
+                style={styles.extraToggle}
+              >
+                <Ionicons
+                  name={showExtraWeight ? 'remove-circle-outline' : 'add-circle-outline'}
+                  size={16}
+                  color={theme.colors.accent}
+                />
+                <Text style={styles.extraToggleText}>
+                  {showExtraWeight ? 'Remove extra weight' : '+ Extra weight (kg)'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
+          {trackingType === 'duration' && (
+            <View style={styles.inputsGrid}>
+              <View style={styles.inputBox}>
+                <Text style={styles.inputLabel}>MINUTES</Text>
+                <TextInput
+                  key={`mins-${inputKey}`}
+                  defaultValue={minsText}
+                  onChangeText={setMinsText}
+                  placeholder="00"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="number-pad"
+                  style={styles.bigInput}
+                />
+              </View>
+
+              <View style={styles.inputBox}>
+                <Text style={styles.inputLabel}>SECONDS</Text>
+                <TextInput
+                  key={`secs-${inputKey}`}
+                  defaultValue={secsText}
+                  onChangeText={setSecsText}
+                  placeholder="00"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  style={styles.bigInput}
+                />
+              </View>
+            </View>
+          )}
+
+          {trackingType === 'distance_time' && (
+            <View style={styles.inputsGrid}>
+              <View style={styles.inputBox}>
+                <Text style={styles.inputLabel}>
+                  DISTANCE ({distanceUnit.toUpperCase()})
+                </Text>
+                <TextInput
+                  key={`dist-${inputKey}`}
+                  defaultValue={distanceText}
+                  onChangeText={setDistanceText}
+                  placeholder={distanceUnit === 'm' ? '0' : '0.0'}
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="decimal-pad"
+                  style={styles.bigInput}
+                />
+              </View>
+
+              <View style={styles.inputBox}>
+                <Text style={styles.inputLabel}>TIME (MM : SS)</Text>
+                <View style={styles.timeSplitRow}>
+                  <TextInput
+                    key={`dmins-${inputKey}`}
+                    defaultValue={minsText}
+                    onChangeText={setMinsText}
+                    placeholder="00"
+                    placeholderTextColor={theme.colors.textSecondary}
+                    keyboardType="number-pad"
+                    style={[styles.bigInput, styles.timeHalfInput]}
+                  />
+                  <Text style={styles.timeColon}>:</Text>
+                  <TextInput
+                    key={`dsecs-${inputKey}`}
+                    defaultValue={secsText}
+                    onChangeText={setSecsText}
+                    placeholder="00"
+                    placeholderTextColor={theme.colors.textSecondary}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    style={[styles.bigInput, styles.timeHalfInput]}
+                  />
+                </View>
+              </View>
+            </View>
+          )}
         </View>
 
         <RestTimerCard />
@@ -394,6 +615,36 @@ const styles = StyleSheet.create({
     fontSize: 30,
     textAlign: 'left',
     paddingVertical: 4,
+  },
+  repsOnlyWrap: {
+    gap: 10,
+  },
+  extraToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  extraToggleText: {
+    color: theme.colors.accent,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 13,
+  },
+  timeSplitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  timeHalfInput: {
+    flex: 1,
+    fontSize: 26,
+    textAlign: 'center',
+  },
+  timeColon: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 22,
   },
   lastSetRow: {
     flexDirection: 'row',

@@ -1,8 +1,11 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { DistanceUnit, TrackingType } from '../data/exercises';
 
 export type LoggedSet = {
-  weight: number;
-  reps: number;
+  weight?: number;
+  reps?: number;
+  durationSec?: number;
+  distance?: number;
 };
 
 export type SessionExercise = {
@@ -10,6 +13,8 @@ export type SessionExercise = {
   muscle: string;
   targetSets: number;
   targetReps: string; // e.g. "8-10"
+  trackingType?: TrackingType;
+  distanceUnit?: DistanceUnit;
   sets: LoggedSet[];
   completed?: boolean;
 };

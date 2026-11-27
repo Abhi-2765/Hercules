@@ -8,18 +8,25 @@ import MetricSheetModal from '../components/history/MetricSheetModal';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import SecondaryBtn from '../components/ui/SecondaryBtn';
 import {
-  METRIC_OPTIONS,
-  RANGE_OPTIONS,
   filterByRange,
   formatDelta,
   formatMetricValue,
   formatShortDate,
   getExerciseSessions,
+  getMetricOptions,
   getMetricValue,
+  RANGE_OPTIONS,
   type MetricKey,
   type RangeKey,
 } from '../lib/exerciseAnalytics';
+import {
+  formatDuration,
+  formatNumber,
+  formatSetSummary,
+  resolveExerciseTracking,
+} from '../lib/exerciseTracking';
 import { useAppDispatch, useAppSelector } from '../store';
+import { selectAllExercises } from '../store/exercisesSlice';
 import { selectHistory } from '../store/historySlice';
 import { selectExercise, startSession } from '../store/sessionSlice';
 import { theme } from '../theme';
@@ -36,8 +43,33 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   const { exerciseName, muscle, preview = false } = route.params;
   const dispatch = useAppDispatch();
   const history = useAppSelector(selectHistory);
+  const allExercises = useAppSelector(selectAllExercises);
 
-  const [metric, setMetric] = useState<MetricKey>('maxWeight');
+  const { trackingType, distanceUnit } = useMemo(
+    () => resolveExerciseTracking(exerciseName, allExercises),
+    [exerciseName, allExercises],
+  );
+
+  const allSessions = useMemo(
+    () =>
+      getExerciseSessions(history, exerciseName, trackingType, distanceUnit),
+    [history, exerciseName, trackingType, distanceUnit],
+  );
+
+  const hasWeightedSets = useMemo(
+    () =>
+      allSessions.some((s) =>
+        s.sets.some((set) => (set.weight ?? 0) > 0),
+      ),
+    [allSessions],
+  );
+
+  const metricOptions = useMemo(
+    () => getMetricOptions(trackingType, distanceUnit, hasWeightedSets),
+    [trackingType, distanceUnit, hasWeightedSets],
+  );
+
+  const [metric, setMetric] = useState<MetricKey>(metricOptions[0].key);
   const [range, setRange] = useState<RangeKey>('1M');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
@@ -49,6 +81,12 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
     setShowAllLogs(!preview);
   }, [preview]);
 
+  useEffect(() => {
+    if (!metricOptions.some((opt) => opt.key === metric)) {
+      setMetric(metricOptions[0].key);
+    }
+  }, [metricOptions, metric]);
+
   function handleStartExercise() {
     dispatch(
       startSession({
@@ -59,6 +97,8 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
             muscle: muscle.toUpperCase(),
             targetSets: 3,
             targetReps: '8-12',
+            trackingType,
+            distanceUnit,
             sets: [],
             completed: false,
           },
@@ -69,29 +109,30 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
     navigation.navigate('ActiveExercise');
   }
 
-  const allSessions = useMemo(
-    () => getExerciseSessions(history, exerciseName),
-    [history, exerciseName],
-  );
-
   const sessions = useMemo(
     () => filterByRange(allSessions, range),
     [allSessions, range],
   );
 
+  const metricMeta =
+    metricOptions.find((m) => m.key === metric) ?? metricOptions[0];
+
   const allTimePeakId = useMemo(() => {
     if (allSessions.length === 0) return null;
     let best = allSessions[0];
     for (let i = 1; i < allSessions.length; i++) {
-      if (getMetricValue(allSessions[i], metric) >= getMetricValue(best, metric)) {
+      const val = getMetricValue(allSessions[i], metric);
+      const bestVal = getMetricValue(best, metric);
+      if (metricMeta.lowerIsBetter) {
+        if (val > 0 && (bestVal === 0 || val <= bestVal)) {
+          best = allSessions[i];
+        }
+      } else if (val >= bestVal) {
         best = allSessions[i];
       }
     }
     return best.id;
-  }, [allSessions, metric]);
-
-  const metricMeta =
-    METRIC_OPTIONS.find((m) => m.key === metric) ?? METRIC_OPTIONS[0];
+  }, [allSessions, metric, metricMeta.lowerIsBetter]);
 
   const activeIdx =
     scrubIndex !== null && scrubIndex >= 0 && scrubIndex < sessions.length
@@ -101,12 +142,13 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   const prevSession = activeIdx > 0 ? sessions[activeIdx - 1] : undefined;
 
   const heroValue = activeSession
-    ? formatMetricValue(getMetricValue(activeSession, metric))
+    ? formatMetricValue(getMetricValue(activeSession, metric), metricMeta)
     : '—';
   const delta = activeSession
     ? formatDelta(
         getMetricValue(activeSession, metric),
         prevSession ? getMetricValue(prevSession, metric) : undefined,
+        metricMeta,
       )
     : { text: 'No sessions logged yet', tone: 'neutral' as const };
 
@@ -144,7 +186,7 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
           <View style={styles.heroLeft}>
             <View style={styles.heroValueRow}>
               <Text style={styles.heroValue}>{heroValue}</Text>
-              {activeSession && (
+              {activeSession && Boolean(metricMeta.unit) && (
                 <Text style={styles.heroUnit}>{metricMeta.unit}</Text>
               )}
             </View>
@@ -182,6 +224,8 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
           sessions={sessions}
           metric={metric}
           unit={metricMeta.unit}
+          isDuration={metricMeta.isDuration}
+          lowerIsBetter={metricMeta.lowerIsBetter}
           activeIndex={scrubIndex}
           onActiveIndexChange={setScrubIndex}
           onScrubStateChange={setIsScrubbing}
@@ -245,12 +289,21 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
                     >
                       <View style={styles.logLeft}>
                         <Text style={styles.logBest}>
-                          {formatMetricValue(item.bestSet.weight)} kg ×{' '}
-                          {item.bestSet.reps}
+                          {formatSetSummary(
+                            item.bestSet,
+                            trackingType,
+                            distanceUnit,
+                          )}
                         </Text>
                         <Text style={styles.logMeta}>
                           {item.setCount} {item.setCount === 1 ? 'set' : 'sets'} ·{' '}
-                          {item.volume.toLocaleString('en-US')} kg volume
+                          {trackingType === 'weight_reps'
+                            ? `${formatNumber(item.metrics.volume)} kg volume`
+                            : trackingType === 'reps_only'
+                              ? `${item.metrics.totalReps} total reps`
+                              : trackingType === 'duration'
+                                ? `${formatDuration(item.metrics.totalTime)} total`
+                                : `${formatNumber(item.metrics.totalDistance)} ${distanceUnit} total`}
                         </Text>
                       </View>
 
@@ -280,18 +333,9 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
                             <Text style={styles.loggedSetNum}>
                               SET {idx + 1}
                             </Text>
-                            <View style={styles.loggedRight}>
-                              <View style={styles.metricPair}>
-                                <Text style={styles.loggedVal}>
-                                  {set.weight}
-                                </Text>
-                                <Text style={styles.loggedUnit}>KG</Text>
-                              </View>
-                              <View style={styles.metricPair}>
-                                <Text style={styles.loggedVal}>{set.reps}</Text>
-                                <Text style={styles.loggedUnit}>REPS</Text>
-                              </View>
-                            </View>
+                            <Text style={styles.loggedVal}>
+                              {formatSetSummary(set, trackingType, distanceUnit)}
+                            </Text>
                           </View>
                         ))}
                       </View>
@@ -325,6 +369,7 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
       <MetricSheetModal
         visible={sheetVisible}
         selected={metric}
+        options={metricOptions}
         onSelect={setMetric}
         onClose={() => setSheetVisible(false)}
       />

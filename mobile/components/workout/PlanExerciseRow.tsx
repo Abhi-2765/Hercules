@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import {
   View,
   Text,
+  Image,
   Pressable,
   StyleSheet,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { getMuscleImage } from '../../lib/muscleImages';
 import { theme } from '../../theme';
 
 type Props = {
@@ -19,29 +20,9 @@ type Props = {
   onPress?: () => void;
 };
 
-type MuscleIcon = keyof typeof MaterialCommunityIcons.glyphMap;
-
-function getMuscleIcon(muscle: string): MuscleIcon {
-  const m = muscle.toLowerCase();
-  if (m.includes('bicep') || m.includes('tricep') || m.includes('arm')) {
-    return 'arm-flex-outline';
-  }
-  if (m.includes('shoulder') || m.includes('delt')) {
-    return 'weight-lifter';
-  }
-  if (m.includes('back')) {
-    return 'human-handsup';
-  }
-  if (m.includes('leg') || m.includes('quad') || m.includes('ham')) {
-    return 'run';
-  }
-  return 'dumbbell';
-}
-
 export default function PlanExerciseRow({
   item,
   subtitle,
-  accentColor = theme.colors.accent,
   rightAction,
   style,
   onPress,
@@ -49,10 +30,10 @@ export default function PlanExerciseRow({
   const content = (
     <View style={[styles.container, style]}>
       <View style={styles.muscleBadge}>
-        <MaterialCommunityIcons
-          name={getMuscleIcon(item.muscle)}
-          size={20}
-          color={accentColor}
+        <Image
+          source={getMuscleImage(item.muscle)}
+          style={styles.muscleImage}
+          resizeMode="cover"
         />
       </View>
 
@@ -89,12 +70,15 @@ const styles = StyleSheet.create({
     minHeight: 64,
   },
   muscleBadge: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  muscleImage: {
+    width: '100%',
+    height: '100%',
   },
   info: {
     flex: 1,

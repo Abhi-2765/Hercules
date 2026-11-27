@@ -19,6 +19,7 @@ import PlanDetailScreen from './screens/PlanDetailScreen';
 import NewPlanScreen from './screens/NewPlanScreen';
 import ActivePlanScreen from './screens/ActivePlanScreen';
 import ActiveExerciseScreen from './screens/ActiveExerciseScreen';
+import ExerciseDetailScreen from './screens/ExerciseDetailScreen';
 import ExerciseAnalyticsScreen from './screens/ExerciseAnalyticsScreen';
 import PlanHistoryScreen from './screens/PlanHistoryScreen';
 
@@ -63,6 +64,7 @@ export default function App() {
           <Stack.Screen name="NewPlan" component={NewPlanScreen} />
           <Stack.Screen name="ActivePlan" component={ActivePlanScreen} />
           <Stack.Screen name="ActiveExercise" component={ActiveExerciseScreen} />
+          <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} />
           <Stack.Screen name="ExerciseAnalytics" component={ExerciseAnalyticsScreen} />
           <Stack.Screen name="PlanHistory" component={PlanHistoryScreen} />
         </Stack.Navigator>

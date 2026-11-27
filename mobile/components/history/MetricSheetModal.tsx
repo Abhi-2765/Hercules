@@ -1,11 +1,16 @@
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { METRIC_OPTIONS, type MetricKey } from '../../lib/exerciseAnalytics';
+import {
+  METRIC_OPTIONS,
+  type MetricKey,
+  type MetricOption,
+} from '../../lib/exerciseAnalytics';
 import { theme } from '../../theme';
 
 type Props = {
   visible: boolean;
   selected: MetricKey;
+  options?: MetricOption[];
   onSelect: (metric: MetricKey) => void;
   onClose: () => void;
 };
@@ -13,6 +18,7 @@ type Props = {
 export default function MetricSheetModal({
   visible,
   selected,
+  options = METRIC_OPTIONS,
   onSelect,
   onClose,
 }: Props) {
@@ -40,7 +46,7 @@ export default function MetricSheetModal({
           </View>
 
           <View style={styles.options}>
-            {METRIC_OPTIONS.map((opt) => {
+            {options.map((opt) => {
               const isSelected = opt.key === selected;
               return (
                 <Pressable

@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import BackHeader from '../layout/BackHeader';
 import SearchView from '../search/SearchView';
 import PrimaryBtn from '../ui/PrimaryBtn';
-import { exercises } from '../../data/exercises';
+import CreateExerciseModal from './CreateExerciseModal';
 import type { SearchItem } from '../../lib/search';
+import { useAppSelector } from '../../store';
+import { selectAllExercises } from '../../store/exercisesSlice';
 import { theme } from '../../theme';
 
 type Props = {
@@ -15,18 +18,24 @@ type Props = {
   onConfirm: (selectedIds: string[]) => void;
 };
 
-const exerciseItems: SearchItem[] = exercises.map((exercise) => ({
-  kind: 'exercise',
-  exercise,
-}));
-
 export default function ExercisePickerModal({
   visible,
   selectedIds,
   onClose,
   onConfirm,
 }: Props) {
+  const allExercises = useAppSelector(selectAllExercises);
   const [draftIds, setDraftIds] = useState<string[]>(selectedIds);
+  const [createVisible, setCreateVisible] = useState(false);
+
+  const exerciseItems = useMemo<SearchItem[]>(
+    () =>
+      allExercises.map((exercise) => ({
+        kind: 'exercise',
+        exercise,
+      })),
+    [allExercises],
+  );
 
   useEffect(() => {
     if (visible) {
@@ -47,15 +56,26 @@ export default function ExercisePickerModal({
           title="Add Exercises"
           onBack={onClose}
           rightAction={
-            <Pressable
-              onPress={() => onConfirm(draftIds)}
-              hitSlop={8}
-              accessibilityLabel={`${draftIds.length} exercises selected`}
-            >
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{draftIds.length}</Text>
-              </View>
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => setCreateVisible(true)}
+                hitSlop={8}
+                style={styles.newBtn}
+                accessibilityLabel="Create custom exercise"
+              >
+                <Ionicons name="add" size={16} color={theme.colors.accent} />
+                <Text style={styles.newBtnText}>New</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => onConfirm(draftIds)}
+                hitSlop={8}
+                accessibilityLabel={`${draftIds.length} exercises selected`}
+              >
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{draftIds.length}</Text>
+                </View>
+              </Pressable>
+            </View>
           }
         />
 
@@ -77,6 +97,11 @@ export default function ExercisePickerModal({
           />
         </View>
       </SafeAreaView>
+
+      <CreateExerciseModal
+        visible={createVisible}
+        onClose={() => setCreateVisible(false)}
+      />
     </Modal>
   );
 }
@@ -85,6 +110,27 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  newBtnText: {
+    color: theme.colors.accent,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 12,
   },
   badge: {
     minWidth: 24,

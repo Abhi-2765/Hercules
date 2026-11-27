@@ -5,10 +5,10 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
 import TopBar from '../components/layout/TopBar';
 import SearchView from '../components/search/SearchView';
-import { exercises } from '../data/exercises';
 import type { Plan } from '../data/plans';
 import type { SearchItem } from '../lib/search';
 import { useAppSelector } from '../store';
+import { selectAllExercises } from '../store/exercisesSlice';
 import { selectHistory } from '../store/historySlice';
 import { selectPlans } from '../store/plansSlice';
 import type { RootStackParamList, TabParamList } from '../types';
@@ -18,16 +18,16 @@ type Props = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
-const exerciseItems: SearchItem[] = exercises.map((exercise) => ({
-  kind: 'exercise',
-  exercise,
-}));
-
 export default function HistoryScreen({ navigation }: Props) {
   const history = useAppSelector(selectHistory);
   const plans = useAppSelector(selectPlans);
+  const allExercises = useAppSelector(selectAllExercises);
 
   const items = useMemo<SearchItem[]>(() => {
+    const exerciseItems: SearchItem[] = allExercises.map((exercise) => ({
+      kind: 'exercise',
+      exercise,
+    }));
     const planMap = new Map<string, Plan>();
     for (const p of plans) {
       planMap.set(p.name.trim().toLowerCase(), p);
@@ -55,7 +55,7 @@ export default function HistoryScreen({ navigation }: Props) {
     );
 
     return [...planItems, ...exerciseItems];
-  }, [history, plans]);
+  }, [history, plans, allExercises]);
 
   return (
     <Screen

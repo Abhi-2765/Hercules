@@ -1,6 +1,6 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import type { Exercise } from '../../data/exercises';
+import { MUSCLE_IMAGES } from '../../lib/muscleImages';
 import { theme } from '../../theme';
 
 type Props = {
@@ -14,8 +14,12 @@ export default function ExerciseTile({ exercise, onPress }: Props) {
       onPress={onPress}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      <View style={styles.image}>
-        <Ionicons name="barbell-outline" size={36} color={theme.colors.textSecondary} />
+      <View style={styles.imageWrap}>
+        <Image
+          source={MUSCLE_IMAGES[exercise.muscle]}
+          style={styles.image}
+          resizeMode="cover"
+        />
       </View>
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>
@@ -37,15 +41,22 @@ const styles = StyleSheet.create({
     padding: theme.space.sm,
   },
   pressed: { opacity: 0.8 },
-  image: {
+  imageWrap: {
     aspectRatio: 1,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
   },
   info: { padding: theme.space.sm },
-  name: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 15 },
+  name: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 15,
+  },
   muscle: {
     color: theme.colors.textSecondary,
     fontFamily: theme.fonts.bold,

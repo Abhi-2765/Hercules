@@ -5,7 +5,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
 import BackHeader from '../components/layout/BackHeader';
 import Card from '../components/ui/Card';
+import {
+  formatSetSummary,
+  getBestSet,
+  resolveExerciseTracking,
+} from '../lib/exerciseTracking';
 import { useAppSelector } from '../store';
+import { selectAllExercises } from '../store/exercisesSlice';
 import { selectHistory } from '../store/historySlice';
 import { selectPlans } from '../store/plansSlice';
 import type { LoggedSet } from '../store/sessionSlice';
@@ -41,22 +47,11 @@ function formatVolume(volume: number): string {
   return `${Math.round(volume).toLocaleString('en-US')} kg`;
 }
 
-function getBestSetLabel(sets: LoggedSet[]): string | null {
-  if (sets.length === 0) return null;
-  let best = sets[0];
-  for (let i = 1; i < sets.length; i++) {
-    const s = sets[i];
-    if (s.weight > best.weight || (s.weight === best.weight && s.reps > best.reps)) {
-      best = s;
-    }
-  }
-  return `${best.weight} kg × ${best.reps}`;
-}
-
 export default function PlanHistoryScreen({ navigation, route }: Props) {
   const { planName } = route.params;
   const history = useAppSelector(selectHistory);
   const plans = useAppSelector(selectPlans);
+  const allExercises = useAppSelector(selectAllExercises);
 
   const normalizedPlanName = planName.trim().toLowerCase();
 
@@ -165,7 +160,11 @@ export default function PlanHistoryScreen({ navigation, route }: Props) {
             const totalSets = items.reduce((acc, i) => acc + i.sets.length, 0);
             const totalVolume = items.reduce(
               (acc, i) =>
-                acc + i.sets.reduce((sAcc, s) => sAcc + s.weight * s.reps, 0),
+                acc +
+                i.sets.reduce(
+                  (sAcc, s) => sAcc + (s.weight ?? 0) * (s.reps ?? 0),
+                  0,
+                ),
               0,
             );
             const isSessionOpen = Boolean(expandedSessions[session.id]);
@@ -211,7 +210,22 @@ export default function PlanHistoryScreen({ navigation, route }: Props) {
                       const hasSets = ex.sets.length > 0;
                       const isExpanded =
                         hasSets && expandedExerciseKey === rowKey;
-                      const bestSet = getBestSetLabel(ex.sets);
+                      const tracking = resolveExerciseTracking(
+                        ex.name,
+                        allExercises,
+                      );
+                      const best = getBestSet(
+                        ex.sets,
+                        tracking.trackingType,
+                        tracking.distanceUnit,
+                      );
+                      const bestSet = best
+                        ? formatSetSummary(
+                            best,
+                            tracking.trackingType,
+                            tracking.distanceUnit,
+                          )
+                        : null;
 
                       return (
                         <View key={rowKey} style={styles.exerciseWrap}>
@@ -277,14 +291,12 @@ export default function PlanHistoryScreen({ navigation, route }: Props) {
                                   <Text style={styles.loggedSetNum}>
                                     SET {setIdx + 1}
                                   </Text>
-                                  <Text style={styles.loggedDetail}>
-                                    <Text style={styles.loggedVal}>
-                                      {set.weight}
-                                    </Text>{' '}
-                                    kg ×{' '}
-                                    <Text style={styles.loggedVal}>
-                                      {set.reps}
-                                    </Text>
+                                  <Text style={styles.loggedVal}>
+                                    {formatSetSummary(
+                                      set,
+                                      tracking.trackingType,
+                                      tracking.distanceUnit,
+                                    )}
                                   </Text>
                                 </View>
                               ))}

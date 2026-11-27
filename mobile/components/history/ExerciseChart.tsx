@@ -21,6 +21,8 @@ type Props = {
   sessions: ExerciseSessionPoint[];
   metric: MetricKey;
   unit: string;
+  isDuration?: boolean;
+  lowerIsBetter?: boolean;
   activeIndex: number | null;
   onActiveIndexChange: (index: number | null) => void;
   onScrubStateChange?: (scrubbing: boolean) => void;
@@ -42,6 +44,8 @@ export default function ExerciseChart({
   sessions,
   metric,
   unit,
+  isDuration = false,
+  lowerIsBetter = false,
   activeIndex,
   onActiveIndexChange,
   onScrubStateChange,
@@ -74,10 +78,16 @@ export default function ExerciseChart({
     if (coords.length === 0) return -1;
     let best = 0;
     for (let i = 1; i < coords.length; i++) {
-      if (coords[i].value >= coords[best].value) best = i;
+      if (lowerIsBetter) {
+        if (coords[i].value > 0 && (coords[best].value === 0 || coords[i].value <= coords[best].value)) {
+          best = i;
+        }
+      } else if (coords[i].value >= coords[best].value) {
+        best = i;
+      }
     }
     return best;
-  }, [coords]);
+  }, [coords, lowerIsBetter]);
 
   const coordsRef = useRef(coords);
   coordsRef.current = coords;
@@ -166,7 +176,8 @@ export default function ExerciseChart({
         <View style={styles.tooltip}>
           <Text style={styles.tooltipText}>
             {formatShortDate(activePoint.session.startedAt)} ·{' '}
-            {formatMetricValue(activePoint.value)} {unit}
+            {formatMetricValue(activePoint.value, { isDuration })}
+            {unit ? ` ${unit}` : ''}
           </Text>
         </View>
       )}

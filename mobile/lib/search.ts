@@ -7,19 +7,28 @@ export type SearchItem =
   | { kind: 'exercise'; exercise: Exercise }
   | { kind: 'workout'; workout: WorkoutRecord };
 
-// The text a query is matched against, lowercased.
+const searchTextCache = new WeakMap<SearchItem, string>();
+
+// The text a query is matched against, lowercased and cached per item.
 function getSearchText(item: SearchItem): string {
+  const cached = searchTextCache.get(item);
+  if (cached !== undefined) return cached;
+
+  let text: string;
   if (item.kind === 'plan') {
-    return item.plan.name.toLowerCase();
-  }
-  if (item.kind === 'workout') {
+    text = item.plan.name.toLowerCase();
+  } else if (item.kind === 'workout') {
     const names = item.workout.exercises.map((e) => e.name);
-    return [item.workout.planName ?? 'Freestyle Workout', ...names]
+    text = [item.workout.planName ?? 'Freestyle Workout', ...names]
       .join(' ')
       .toLowerCase();
+  } else {
+    const { name, muscle, secondary } = item.exercise;
+    text = [name, muscle, ...secondary].join(' ').toLowerCase();
   }
-  const { name, muscle, secondary } = item.exercise;
-  return [name, muscle, ...secondary].join(' ').toLowerCase();
+
+  searchTextCache.set(item, text);
+  return text;
 }
 
 function getRelevanceScore(item: SearchItem, q: string): number {

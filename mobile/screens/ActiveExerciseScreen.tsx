@@ -22,6 +22,7 @@ import {
 } from '../lib/exerciseTracking';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
+import { selectHistory } from '../store/historySlice';
 import {
   dropLastSet,
   finishExercise,
@@ -47,6 +48,7 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
   const session = useAppSelector((state) => state.session.active);
   const exercise = useAppSelector(selectCurrentExercise);
   const allExercises = useAppSelector(selectAllExercises);
+  const history = useAppSelector(selectHistory);
   const isFromPlan = session?.planName !== null;
 
   const { trackingType, distanceUnit } = useMemo(
@@ -59,7 +61,19 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     [exercise, allExercises],
   );
 
-  const lastSet = exercise?.sets[exercise.sets.length - 1];
+  const prevHistorySet = useMemo(() => {
+    if (!exercise) return undefined;
+    const target = exercise.name.trim().toLowerCase();
+    for (const record of history) {
+      const match = record.exercises.find(
+        (ex) => ex.name.trim().toLowerCase() === target && ex.sets.length > 0,
+      );
+      if (match) return match.sets[match.sets.length - 1];
+    }
+    return undefined;
+  }, [history, exercise]);
+
+  const lastSet = exercise?.sets[exercise.sets.length - 1] ?? prevHistorySet;
   const initialDur = splitDuration(lastSet?.durationSec);
 
   const [weightText, setWeightText] = useState(
@@ -271,7 +285,12 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
         <View style={styles.activeCard}>
           <View style={styles.activeHeader}>
             <View style={styles.activeTitleRow}>
-              <Text style={styles.activeSetTitle}>SET {nextSetNumber}</Text>
+              <Text style={styles.activeSetTitle}>
+                SET {nextSetNumber}
+                {isFromPlan && exercise.targetSets > 0
+                  ? ` OF ${exercise.targetSets}`
+                  : ''}
+              </Text>
               <View style={styles.currentBadge}>
                 <Text style={styles.currentBadgeText}>CURRENT</Text>
               </View>

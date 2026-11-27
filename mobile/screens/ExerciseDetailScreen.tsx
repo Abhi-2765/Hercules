@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -8,6 +8,7 @@ import PrimaryBtn from '../components/ui/PrimaryBtn';
 import { TRACKING_TYPE_OPTIONS } from '../lib/exerciseTracking';
 import { capitalize } from '../lib/format';
 import { MUSCLE_IMAGES } from '../lib/muscleImages';
+import { confirmOrStartSession } from '../lib/sessionGuard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
 import { selectExercise, startSession } from '../store/sessionSlice';
@@ -23,6 +24,7 @@ export default function ExerciseDetailScreen({ navigation, route }: Props) {
   const { exerciseId } = route.params;
   const dispatch = useAppDispatch();
   const allExercises = useAppSelector(selectAllExercises);
+  const activeSession = useAppSelector((state) => state.session.active);
   const [imageIndex, setImageIndex] = useState(0);
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -30,6 +32,15 @@ export default function ExerciseDetailScreen({ navigation, route }: Props) {
     () => allExercises.find((e) => e.id === exerciseId),
     [allExercises, exerciseId],
   );
+
+  useEffect(() => {
+    setImageIndex(0);
+    setImageFailed(false);
+    const paths = exercise?.images ?? [];
+    for (const p of paths) {
+      Image.prefetch(`${REPO_IMAGE_BASE}${p}`).catch(() => {});
+    }
+  }, [exercise]);
 
   if (!exercise) {
     return (
@@ -56,25 +67,33 @@ export default function ExerciseDetailScreen({ navigation, route }: Props) {
 
   function handleStartExercise() {
     if (!exercise) return;
-    dispatch(
-      startSession({
-        planName: null,
-        exercises: [
-          {
-            name: exercise.name,
-            muscle: exercise.muscle.toUpperCase(),
-            targetSets: 3,
-            targetReps: '8-12',
-            trackingType,
-            distanceUnit,
-            sets: [],
-            completed: false,
-          },
-        ],
-      }),
-    );
-    dispatch(selectExercise(0));
-    navigation.navigate('ActiveExercise');
+    confirmOrStartSession({
+      activeSession,
+      nextLabel: exercise.name,
+      dispatch,
+      onGoToPending: (screen) => navigation.navigate(screen),
+      onStartNew: () => {
+        dispatch(
+          startSession({
+            planName: null,
+            exercises: [
+              {
+                name: exercise.name,
+                muscle: exercise.muscle.toUpperCase(),
+                targetSets: 3,
+                targetReps: '8-12',
+                trackingType,
+                distanceUnit,
+                sets: [],
+                completed: false,
+              },
+            ],
+          }),
+        );
+        dispatch(selectExercise(0));
+        navigation.navigate('ActiveExercise');
+      },
+    });
   }
 
   return (

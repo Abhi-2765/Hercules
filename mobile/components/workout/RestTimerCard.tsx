@@ -9,9 +9,16 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '../../store';
+import {
+  adjustRestTimer,
+  pauseRestTimer,
+  resumeRestTimer,
+  selectRestTimer,
+  startRestTimer,
+  stopRestTimer,
+} from '../../store/sessionSlice';
 import { theme } from '../../theme';
-
-type TimerStatus = 'idle' | 'running' | 'paused';
 
 function formatRest(sec: number): string {
   const mins = Math.floor(sec / 60);
@@ -20,63 +27,60 @@ function formatRest(sec: number): string {
 }
 
 export default function RestTimerCard() {
-  const [customSecText, setCustomSecText] = useState('90');
-  const [status, setStatus] = useState<TimerStatus>('idle');
-  const [totalSec, setTotalSec] = useState(90);
-  const [remainingSec, setRemainingSec] = useState(90);
-  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const dispatch = useAppDispatch();
+  const timer = useAppSelector(selectRestTimer);
+  const status = timer?.status ?? 'idle';
+  const totalSec = timer?.totalSec ?? 90;
+  const endsAt = timer?.endsAt ?? null;
+  const storedRemaining = timer?.remainingSec ?? 90;
+
+  const [customSecText, setCustomSecText] = useState(
+    String(timer?.defaultSec ?? 90),
+  );
+  const [displaySec, setDisplaySec] = useState(storedRemaining);
 
   useEffect(() => {
-    if (status !== 'running' || endsAt === null) return;
+    if (status !== 'running' || endsAt === null) {
+      setDisplaySec(storedRemaining);
+      return;
+    }
 
     const tick = () => {
       const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-      setRemainingSec(left);
+      setDisplaySec(left);
       if (left <= 0) {
         Vibration.vibrate(400);
-        setStatus('idle');
-        setEndsAt(null);
+        dispatch(stopRestTimer());
       }
     };
 
     tick();
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
-  }, [status, endsAt]);
+  }, [status, endsAt, storedRemaining, dispatch]);
 
   function handleStart() {
     Keyboard.dismiss();
     const parsed = parseInt(customSecText, 10);
     const secs = Number.isNaN(parsed) || parsed <= 0 ? 60 : parsed;
     setCustomSecText(String(secs));
-    setTotalSec(secs);
-    setRemainingSec(secs);
-    setEndsAt(Date.now() + secs * 1000);
-    setStatus('running');
+    dispatch(startRestTimer(secs));
   }
 
   function handlePauseResume() {
     if (status === 'running') {
-      const left =
-        endsAt !== null
-          ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
-          : remainingSec;
-      setRemainingSec(left);
-      setEndsAt(null);
-      setStatus('paused');
+      dispatch(pauseRestTimer());
     } else if (status === 'paused') {
-      setEndsAt(Date.now() + remainingSec * 1000);
-      setStatus('running');
+      dispatch(resumeRestTimer());
     }
   }
 
   function handleStop() {
-    setStatus('idle');
-    setEndsAt(null);
+    dispatch(stopRestTimer());
   }
 
   const progress =
-    totalSec > 0 ? Math.min(1, Math.max(0, remainingSec / totalSec)) : 0;
+    totalSec > 0 ? Math.min(1, Math.max(0, displaySec / totalSec)) : 0;
 
   return (
     <View style={styles.card}>
@@ -142,7 +146,7 @@ export default function RestTimerCard() {
                   status === 'paused' && styles.countdownPaused,
                 ]}
               >
-                {formatRest(remainingSec)}
+                {formatRest(displaySec)}
               </Text>
               {status === 'paused' && (
                 <Text style={styles.pausedTag}>PAUSED</Text>
@@ -150,6 +154,28 @@ export default function RestTimerCard() {
             </View>
 
             <View style={styles.controls}>
+              <Pressable
+                onPress={() => dispatch(adjustRestTimer(-15))}
+                style={({ pressed }) => [
+                  styles.adjustBtn,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityLabel="Subtract 15 seconds"
+              >
+                <Text style={styles.adjustText}>-15s</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => dispatch(adjustRestTimer(15))}
+                style={({ pressed }) => [
+                  styles.adjustBtn,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityLabel="Add 15 seconds"
+              >
+                <Text style={styles.adjustText}>+15s</Text>
+              </Pressable>
+
               <Pressable
                 onPress={handlePauseResume}
                 style={({ pressed }) => [
@@ -289,7 +315,23 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.space.sm,
+    gap: 6,
+  },
+  adjustBtn: {
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adjustText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   ctrlBtn: {
     width: 36,

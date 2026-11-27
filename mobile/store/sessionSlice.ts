@@ -19,12 +19,33 @@ export type SessionExercise = {
   completed?: boolean;
 };
 
+export type RestTimerStatus = 'idle' | 'running' | 'paused';
+
+export type RestTimerState = {
+  status: RestTimerStatus;
+  defaultSec: number;
+  totalSec: number;
+  remainingSec: number;
+  endsAt: number | null;
+};
+
 export type ActiveSession = {
   planName: string | null; // null = no plan (single or freestyle exercises)
   exercises: SessionExercise[];
   currentIndex: number | null;
   startedAt: number;
+  restTimer: RestTimerState;
 };
+
+function createIdleRestTimer(defaultSec = 90): RestTimerState {
+  return {
+    status: 'idle',
+    defaultSec,
+    totalSec: defaultSec,
+    remainingSec: defaultSec,
+    endsAt: null,
+  };
+}
 
 type SessionState = {
   active: ActiveSession | null;
@@ -45,6 +66,7 @@ const sessionSlice = createSlice({
         exercises: action.payload.exercises,
         currentIndex: null,
         startedAt: Date.now(),
+        restTimer: createIdleRestTimer(90),
       };
     },
 
@@ -57,6 +79,14 @@ const sessionSlice = createSlice({
       const session = state.active;
       if (!session || session.currentIndex === null) return;
       session.exercises[session.currentIndex]?.sets.push(action.payload);
+      const secs = session.restTimer.defaultSec;
+      session.restTimer = {
+        status: 'running',
+        defaultSec: secs,
+        totalSec: secs,
+        remainingSec: secs,
+        endsAt: Date.now() + secs * 1000,
+      };
     },
 
     dropLastSet(state) {
@@ -82,6 +112,62 @@ const sessionSlice = createSlice({
     stopSession(state) {
       state.active = null;
     },
+
+    startRestTimer(state, action: PayloadAction<number | undefined>) {
+      const session = state.active;
+      if (!session) return;
+      const secs =
+        action.payload && action.payload > 0
+          ? Math.round(action.payload)
+          : session.restTimer.defaultSec;
+      session.restTimer = {
+        status: 'running',
+        defaultSec: secs,
+        totalSec: secs,
+        remainingSec: secs,
+        endsAt: Date.now() + secs * 1000,
+      };
+    },
+
+    pauseRestTimer(state) {
+      const timer = state.active?.restTimer;
+      if (!timer || timer.status !== 'running') return;
+      const left =
+        timer.endsAt !== null
+          ? Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000))
+          : timer.remainingSec;
+      timer.status = 'paused';
+      timer.remainingSec = left;
+      timer.endsAt = null;
+    },
+
+    resumeRestTimer(state) {
+      const timer = state.active?.restTimer;
+      if (!timer || timer.status !== 'paused') return;
+      timer.status = 'running';
+      timer.endsAt = Date.now() + timer.remainingSec * 1000;
+    },
+
+    adjustRestTimer(state, action: PayloadAction<number>) {
+      const timer = state.active?.restTimer;
+      if (!timer || timer.status === 'idle') return;
+      const currentLeft =
+        timer.status === 'running' && timer.endsAt !== null
+          ? Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000))
+          : timer.remainingSec;
+      const nextLeft = Math.max(5, currentLeft + action.payload);
+      timer.remainingSec = nextLeft;
+      timer.totalSec = Math.max(timer.totalSec, nextLeft);
+      if (timer.status === 'running') {
+        timer.endsAt = Date.now() + nextLeft * 1000;
+      }
+    },
+
+    stopRestTimer(state) {
+      const session = state.active;
+      if (!session) return;
+      session.restTimer = createIdleRestTimer(session.restTimer.defaultSec);
+    },
   },
 });
 
@@ -93,12 +179,20 @@ export const {
   addExercise,
   finishExercise,
   stopSession,
+  startRestTimer,
+  pauseRestTimer,
+  resumeRestTimer,
+  adjustRestTimer,
+  stopRestTimer,
 } = sessionSlice.actions;
-// Takes the whole store state; type is fixed once the store exists.
+
 export const selectCurrentExercise = (state: { session: SessionState }) => {
   const session = state.session.active;
   if (!session || session.currentIndex === null) return null;
   return session.exercises[session.currentIndex] ?? null;
 };
+
+export const selectRestTimer = (state: { session: SessionState }) =>
+  state.session.active?.restTimer ?? null;
 
 export default sessionSlice.reducer;

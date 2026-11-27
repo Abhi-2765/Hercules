@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { View, FlatList, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SearchBar from './SearchBar';
@@ -27,6 +27,8 @@ function keyFor(item: SearchItem): string {
   return `exercise-${item.exercise.id}`;
 }
 
+const PAGE_SIZE = 40;
+
 export default function SearchView({
   items,
   onItemPress,
@@ -39,12 +41,22 @@ export default function SearchView({
   onToggleSelect,
 }: Props) {
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [filterCategory, setFilterCategory] = useState<'all' | FilterCategory>(defaultCategory);
   const [selectedMuscles, setSelectedMuscles] = useState<Muscle[]>([]);
   const [selectedPlans, setSelectedPlans] = useState<string[]>([]);
   const [filterVisible, setFilterVisible] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const isSelectable = selectedIds !== undefined && onToggleSelect !== undefined;
+  const selectedSet = useMemo(
+    () => (selectedIds ? new Set(selectedIds) : null),
+    [selectedIds],
+  );
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [deferredQuery, filterCategory, selectedMuscles, selectedPlans]);
 
   const planNames = useMemo(() => {
     const names = new Set<string>();
@@ -57,30 +69,41 @@ export default function SearchView({
     return Array.from(names);
   }, [items]);
 
-  function computeResults(
-    cat: 'all' | FilterCategory,
-    muscles: Muscle[],
-    plans: string[],
-  ): SearchItem[] {
-    const base = filterItems(items, query, cat === 'all' ? 'all' : cat);
-    if (cat === 'plans') {
-      if (plans.length === 0) return base;
-      return base.filter((item) => {
-        if (item.kind === 'plan') return plans.includes(item.plan.name);
-        if (item.kind === 'workout') {
-          return plans.includes(item.workout.planName ?? 'Freestyle Workout');
-        }
-        return false;
-      });
-    }
-    if (muscles.length === 0) return base;
-    return base.filter(
-      (item) =>
-        item.kind === 'exercise' && muscles.includes(item.exercise.muscle),
-    );
-  }
+  const computeResults = useCallback(
+    (
+      cat: 'all' | FilterCategory,
+      muscles: Muscle[],
+      plans: string[],
+    ): SearchItem[] => {
+      const base = filterItems(items, deferredQuery, cat === 'all' ? 'all' : cat);
+      if (cat === 'plans') {
+        if (plans.length === 0) return base;
+        return base.filter((item) => {
+          if (item.kind === 'plan') return plans.includes(item.plan.name);
+          if (item.kind === 'workout') {
+            return plans.includes(item.workout.planName ?? 'Freestyle Workout');
+          }
+          return false;
+        });
+      }
+      if (muscles.length === 0) return base;
+      return base.filter(
+        (item) =>
+          item.kind === 'exercise' && muscles.includes(item.exercise.muscle),
+      );
+    },
+    [items, deferredQuery],
+  );
 
-  const results = computeResults(filterCategory, selectedMuscles, selectedPlans);
+  const results = useMemo(
+    () => computeResults(filterCategory, selectedMuscles, selectedPlans),
+    [computeResults, filterCategory, selectedMuscles, selectedPlans],
+  );
+
+  const visibleResults = useMemo(
+    () => results.slice(0, visibleCount),
+    [results, visibleCount],
+  );
   const hasActiveFilters =
     filterCategory !== defaultCategory ||
     selectedMuscles.length > 0 ||
@@ -117,10 +140,18 @@ export default function SearchView({
       </View>
 
       <FlatList
-        data={results}
+        data={visibleResults}
         keyExtractor={keyFor}
-        initialNumToRender={5}
-        maxToRenderPerBatch={5}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        removeClippedSubviews
+        onEndReachedThreshold={0.4}
+        onEndReached={() => {
+          if (visibleCount < results.length) {
+            setVisibleCount((c) => Math.min(results.length, c + PAGE_SIZE));
+          }
+        }}
         contentContainerStyle={styles.results}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
@@ -134,7 +165,7 @@ export default function SearchView({
           const checked =
             isSelectable &&
             item.kind === 'exercise' &&
-            selectedIds.includes(item.exercise.id);
+            Boolean(selectedSet?.has(item.exercise.id));
 
           return (
             <ResultRow

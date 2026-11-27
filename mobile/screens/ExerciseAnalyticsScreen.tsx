@@ -25,6 +25,7 @@ import {
   formatSetSummary,
   resolveExerciseTracking,
 } from '../lib/exerciseTracking';
+import { confirmOrStartSession } from '../lib/sessionGuard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
 import { selectHistory } from '../store/historySlice';
@@ -44,6 +45,7 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   const dispatch = useAppDispatch();
   const history = useAppSelector(selectHistory);
   const allExercises = useAppSelector(selectAllExercises);
+  const activeSessionInStore = useAppSelector((state) => state.session.active);
 
   const { trackingType, distanceUnit } = useMemo(
     () => resolveExerciseTracking(exerciseName, allExercises),
@@ -88,25 +90,33 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   }, [metricOptions, metric]);
 
   function handleStartExercise() {
-    dispatch(
-      startSession({
-        planName: null,
-        exercises: [
-          {
-            name: exerciseName,
-            muscle: muscle.toUpperCase(),
-            targetSets: 3,
-            targetReps: '8-12',
-            trackingType,
-            distanceUnit,
-            sets: [],
-            completed: false,
-          },
-        ],
-      }),
-    );
-    dispatch(selectExercise(0));
-    navigation.navigate('ActiveExercise');
+    confirmOrStartSession({
+      activeSession: activeSessionInStore,
+      nextLabel: exerciseName,
+      dispatch,
+      onGoToPending: (screen) => navigation.navigate(screen),
+      onStartNew: () => {
+        dispatch(
+          startSession({
+            planName: null,
+            exercises: [
+              {
+                name: exerciseName,
+                muscle: muscle.toUpperCase(),
+                targetSets: 3,
+                targetReps: '8-12',
+                trackingType,
+                distanceUnit,
+                sets: [],
+                completed: false,
+              },
+            ],
+          }),
+        );
+        dispatch(selectExercise(0));
+        navigation.navigate('ActiveExercise');
+      },
+    });
   }
 
   const sessions = useMemo(

@@ -5,6 +5,7 @@ import Screen from '../components/layout/Screen';
 import BackHeader from '../components/layout/BackHeader';
 import PlanExerciseRow from '../components/workout/PlanExerciseRow';
 import PlanBottomBar from '../components/workout/PlanBottomBar';
+import { confirmOrStartSession } from '../lib/sessionGuard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { deletePlan, selectPlanById } from '../store/plansSlice';
 import { startSession } from '../store/sessionSlice';
@@ -17,6 +18,7 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
   const { planId } = route.params;
   const dispatch = useAppDispatch();
   const plan = useAppSelector((state) => selectPlanById(state, planId));
+  const activeSession = useAppSelector((state) => state.session.active);
   const exercises = plan?.exercises ?? [];
 
   function handleDeletePlan() {
@@ -39,20 +41,28 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
 
   function handleStartSession() {
     if (!plan) return;
-    dispatch(
-      startSession({
-        planName: plan.name,
-        exercises: exercises.map((ex) => ({
-          name: ex.name,
-          muscle: ex.muscle,
-          targetSets: 3,
-          targetReps: '8-12',
-          sets: [],
-          completed: false,
-        })),
-      }),
-    );
-    navigation.navigate('ActivePlan');
+    confirmOrStartSession({
+      activeSession,
+      nextLabel: plan.name,
+      dispatch,
+      onGoToPending: (screen) => navigation.navigate(screen),
+      onStartNew: () => {
+        dispatch(
+          startSession({
+            planName: plan.name,
+            exercises: exercises.map((ex) => ({
+              name: ex.name,
+              muscle: ex.muscle,
+              targetSets: 3,
+              targetReps: '8-12',
+              sets: [],
+              completed: false,
+            })),
+          }),
+        );
+        navigation.navigate('ActivePlan');
+      },
+    });
   }
 
   return (

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../ui/Card';
@@ -13,7 +14,7 @@ type Props = {
   selected?: boolean;
 };
 
-export default function ResultRow({ item, onPress, selectable = false, selected = false }: Props) {
+function ResultRow({ item, onPress, selectable = false, selected = false }: Props) {
   let title: string;
   let subtitle: string;
   let icon: keyof typeof Ionicons.glyphMap | null = null;
@@ -86,6 +87,8 @@ export default function ResultRow({ item, onPress, selectable = false, selected 
     </Pressable>
   );
 }
+
+export default memo(ResultRow);
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },

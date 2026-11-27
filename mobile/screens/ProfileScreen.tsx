@@ -11,9 +11,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../components/layout/Screen';
 import TopBar from '../components/layout/TopBar';
+import { useAppDispatch, useAppSelector } from '../store';
+import {
+  selectProfile,
+  updateProfileSettings,
+  type WeightUnit,
+} from '../store/profileSlice';
 import { theme } from '../theme';
 
-type Unit = 'kg' | 'lb';
+type Unit = WeightUnit;
 type EditField = 'height' | 'weight' | 'rest' | null;
 type FeedbackType = 'bug' | 'feature';
 
@@ -47,11 +53,20 @@ function SettingRow({ label, value, mutedValue = false, onPress }: RowProps) {
   );
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'H';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export default function ProfileScreen() {
-  const [unit, setUnit] = useState<Unit>('kg');
-  const [heightCm, setHeightCm] = useState('175');
-  const [weightVal, setWeightVal] = useState('');
-  const [restSec, setRestSec] = useState('90');
+  const dispatch = useAppDispatch();
+  const profile = useAppSelector(selectProfile);
+  const { name, email, unit, heightCm, weightVal, restSec } = profile;
+
+  const setUnit = (next: Unit) =>
+    dispatch(updateProfileSettings({ unit: next }));
 
   const [editField, setEditField] = useState<EditField>(null);
   const [draftVal, setDraftVal] = useState('');
@@ -79,9 +94,15 @@ export default function ProfileScreen() {
 
   function saveEditor() {
     const cleaned = draftVal.trim();
-    if (editField === 'height' && cleaned) setHeightCm(cleaned);
-    if (editField === 'weight') setWeightVal(cleaned);
-    if (editField === 'rest' && cleaned) setRestSec(cleaned);
+    if (editField === 'height' && cleaned) {
+      dispatch(updateProfileSettings({ heightCm: cleaned }));
+    }
+    if (editField === 'weight') {
+      dispatch(updateProfileSettings({ weightVal: cleaned }));
+    }
+    if (editField === 'rest' && cleaned) {
+      dispatch(updateProfileSettings({ restSec: cleaned }));
+    }
     setEditField(null);
   }
 
@@ -92,25 +113,27 @@ export default function ProfileScreen() {
         ? { title: `Body weight (${unit})`, placeholder: '72' }
         : { title: 'Rest timer (seconds)', placeholder: '90' };
 
+  const handleTag = `@${(name || 'athlete').toLowerCase().replace(/\s+/g, '')}`;
+
   return (
     <Screen header={<TopBar title="Profile" showBell={false} />}>
       <Pressable
-        onPress={() => Alert.alert('Abhiram', '@abhiram\nabhiram@example.com')}
+        onPress={() => Alert.alert(name || 'Athlete', `${handleTag}\n${email}`)}
         style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
       >
         <View style={styles.accountLeft}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>AB</Text>
+            <Text style={styles.avatarText}>{getInitials(name)}</Text>
           </View>
           <View style={styles.accountInfo}>
             <Text style={styles.accountName} numberOfLines={1}>
-              Abhiram
+              {name || 'Athlete'}
             </Text>
             <Text style={styles.accountUsername} numberOfLines={1}>
-              @abhiram
+              {handleTag}
             </Text>
             <Text style={styles.accountEmail} numberOfLines={1}>
-              abhiram@example.com
+              {email}
             </Text>
           </View>
         </View>

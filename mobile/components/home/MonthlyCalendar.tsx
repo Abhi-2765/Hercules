@@ -5,6 +5,7 @@ import { theme } from '../../theme';
 type Props = {
   completedDays: number[];
   volumeKg: number;
+  unit?: 'kg' | 'lb';
 };
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -26,7 +27,11 @@ function buildWeeks(year: number, month: number): (number | null)[][] {
   return weeks;
 }
 
-export default function MonthCalendar({ completedDays, volumeKg }: Props) {
+export default function MonthCalendar({
+  completedDays,
+  volumeKg,
+  unit = 'kg',
+}: Props) {
   const now = new Date();
   const today = now.getDate();
   const month = now.toLocaleString('default', { month: 'long' });
@@ -67,7 +72,8 @@ export default function MonthCalendar({ completedDays, volumeKg }: Props) {
                     styles.cell,
                     styles.cellFilled,
                     isDone && styles.cellDone,
-                    isToday && styles.cellToday,
+                    isToday && !isDone && styles.cellToday,
+                    isToday && isDone && styles.cellTodayDone,
                   ]}
                 >
                   <Text
@@ -95,7 +101,7 @@ export default function MonthCalendar({ completedDays, volumeKg }: Props) {
           <Text style={styles.legendText}>REST / OPEN</Text>
         </View>
         <Text style={[styles.legendText, styles.volume]}>
-          {volumeKg.toLocaleString('en-US')} KG VOL
+          {volumeKg.toLocaleString('en-US')} {unit.toUpperCase()} VOL
         </Text>
       </View>
     </Card>
@@ -136,6 +142,10 @@ const styles = StyleSheet.create({
   },
   cellDone: { backgroundColor: theme.colors.accent },
   cellToday: { backgroundColor: theme.colors.textPrimary },
+  cellTodayDone: {
+    borderWidth: 1.5,
+    borderColor: theme.colors.textPrimary,
+  },
   dayText: { color: theme.colors.textSecondary, fontFamily: theme.fonts.semiBold, fontSize: 14 },
   dayTextDark: { color: theme.colors.textOnAccent, fontFamily: theme.fonts.bold },
   legend: {

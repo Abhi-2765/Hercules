@@ -8,6 +8,7 @@ import PlanBottomBar from '../components/workout/PlanBottomBar';
 import { confirmOrStartSession } from '../lib/sessionGuard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { deletePlan, selectPlanById } from '../store/plansSlice';
+import { selectProfile } from '../store/profileSlice';
 import { startSession } from '../store/sessionSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
@@ -19,6 +20,7 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
   const dispatch = useAppDispatch();
   const plan = useAppSelector((state) => selectPlanById(state, planId));
   const activeSession = useAppSelector((state) => state.session.active);
+  const defaultRestSec = Number(useAppSelector(selectProfile).restSec) || 90;
   const exercises = plan?.exercises ?? [];
 
   function handleDeletePlan() {
@@ -50,11 +52,13 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
         dispatch(
           startSession({
             planName: plan.name,
+            defaultRestSec,
             exercises: exercises.map((ex) => ({
               name: ex.name,
               muscle: ex.muscle,
-              targetSets: 3,
-              targetReps: '8-12',
+              targetSets: ex.targetSets ?? 3,
+              targetReps: ex.targetReps ?? '8-12',
+              trackingType: ex.trackingType,
               sets: [],
               completed: false,
             })),

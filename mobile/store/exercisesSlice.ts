@@ -23,6 +23,9 @@ const exercisesSlice = createSlice({
   name: 'exercises',
   initialState,
   reducers: {
+    hydrateCustomExercises(state, action: PayloadAction<Exercise[]>) {
+      state.customItems = action.payload;
+    },
     addCustomExercise(
       state,
       action: PayloadAction<{
@@ -57,7 +60,8 @@ const exercisesSlice = createSlice({
   },
 });
 
-export const { addCustomExercise } = exercisesSlice.actions;
+export const { hydrateCustomExercises, addCustomExercise } =
+  exercisesSlice.actions;
 
 const selectCustomExercises = (state: { exercises: ExercisesState }) =>
   state.exercises.customItems;

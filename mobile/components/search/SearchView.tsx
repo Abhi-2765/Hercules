@@ -27,7 +27,7 @@ function keyFor(item: SearchItem): string {
   return `exercise-${item.exercise.id}`;
 }
 
-const PAGE_SIZE = 40;
+const PAGE_SIZE = 25;
 
 export default function SearchView({
   items,
@@ -104,6 +104,43 @@ export default function SearchView({
     () => results.slice(0, visibleCount),
     [results, visibleCount],
   );
+
+  const handleRowPress = useCallback(
+    (item: SearchItem) => {
+      if (isSelectable && item.kind === 'exercise') {
+        onToggleSelect(item.exercise.id);
+      } else {
+        onItemPress?.(item);
+      }
+    },
+    [isSelectable, onToggleSelect, onItemPress],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: SearchItem }) => {
+      const checked =
+        isSelectable &&
+        item.kind === 'exercise' &&
+        Boolean(selectedSet?.has(item.exercise.id));
+
+      return (
+        <ResultRow
+          item={item}
+          selectable={isSelectable && item.kind === 'exercise'}
+          selected={checked}
+          onPress={handleRowPress}
+        />
+      );
+    },
+    [isSelectable, selectedSet, handleRowPress],
+  );
+
+  const handleEndReached = useCallback(() => {
+    if (visibleCount < results.length) {
+      setVisibleCount((c) => Math.min(results.length, c + PAGE_SIZE));
+    }
+  }, [visibleCount, results.length]);
+
   const hasActiveFilters =
     filterCategory !== defaultCategory ||
     selectedMuscles.length > 0 ||
@@ -147,11 +184,7 @@ export default function SearchView({
         windowSize={5}
         removeClippedSubviews
         onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (visibleCount < results.length) {
-            setVisibleCount((c) => Math.min(results.length, c + PAGE_SIZE));
-          }
-        }}
+        onEndReached={handleEndReached}
         contentContainerStyle={styles.results}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
@@ -161,27 +194,7 @@ export default function SearchView({
             <Text style={styles.emptyText}>Try a different name or muscle group.</Text>
           </View>
         }
-        renderItem={({ item }) => {
-          const checked =
-            isSelectable &&
-            item.kind === 'exercise' &&
-            Boolean(selectedSet?.has(item.exercise.id));
-
-          return (
-            <ResultRow
-              item={item}
-              selectable={isSelectable && item.kind === 'exercise'}
-              selected={checked}
-              onPress={() => {
-                if (isSelectable && item.kind === 'exercise') {
-                  onToggleSelect(item.exercise.id);
-                } else {
-                  onItemPress?.(item);
-                }
-              }}
-            />
-          );
-        }}
+        renderItem={renderItem}
       />
 
       <FilterSheetModal

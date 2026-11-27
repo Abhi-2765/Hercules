@@ -13,7 +13,12 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppDispatch, useAppSelector } from '../store';
-import { selectHistory, type WorkoutRecord } from '../store/historySlice';
+import {
+  recordWorkout,
+  selectHistory,
+  type WorkoutRecord,
+} from '../store/historySlice';
+import { selectProfile } from '../store/profileSlice';
 import { selectExercise, stopSession } from '../store/sessionSlice';
 import type { RootStackParamList, TabParamList } from '../types';
 import TopBar from '../components/layout/TopBar';
@@ -23,8 +28,63 @@ type Props = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
-const userName: string = 'Abhiram'; // placeholder
-const streakDays: number = 27; // placeholder
+function toDateKey(ts: number): string {
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getMonthlyStats(history: WorkoutRecord[]): {
+  completedDays: number[];
+  volumeKg: number;
+} {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const days = new Set<number>();
+  let volume = 0;
+
+  for (const record of history) {
+    const d = new Date(record.startedAt);
+    if (d.getFullYear() !== year || d.getMonth() !== month) continue;
+    days.add(d.getDate());
+    for (const ex of record.exercises) {
+      for (const s of ex.sets) {
+        if (s.weight && s.reps) {
+          volume += s.weight * s.reps;
+        }
+      }
+    }
+  }
+
+  return {
+    completedDays: Array.from(days).sort((a, b) => a - b),
+    volumeKg: Math.round(volume),
+  };
+}
+
+function getStreakDays(history: WorkoutRecord[]): number {
+  if (history.length === 0) return 0;
+  const workoutDates = new Set(history.map((r) => toDateKey(r.startedAt)));
+  const cursor = new Date();
+  cursor.setHours(0, 0, 0, 0);
+
+  if (!workoutDates.has(toDateKey(cursor.getTime()))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!workoutDates.has(toDateKey(cursor.getTime()))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  while (workoutDates.has(toDateKey(cursor.getTime()))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
 const WEEKLY_MUSCLES: WeeklyMuscleKey[] = [
   'Chest',
   'Back',
@@ -83,9 +143,16 @@ function getWeeklyMuscles(history: WorkoutRecord[]): WeeklyMuscle[] {
 
 export default function HomeScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
+  const profile = useAppSelector(selectProfile);
+  const userName = profile.name || 'Athlete';
   const activeSession = useAppSelector((state) => state.session.active);
   const history = useAppSelector(selectHistory);
   const weeklyMuscles = useMemo(() => getWeeklyMuscles(history), [history]);
+  const { completedDays, volumeKg } = useMemo(
+    () => getMonthlyStats(history),
+    [history],
+  );
+  const streakDays = useMemo(() => getStreakDays(history), [history]);
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -113,6 +180,7 @@ export default function HomeScreen({ navigation }: Props) {
       header={
         <TopBar
           title="Hercules"
+          showLogo
           showBell={false}
           onSearchPress={() => navigation.navigate('Search')}
         />
@@ -131,13 +199,23 @@ export default function HomeScreen({ navigation }: Props) {
         <InProgressCard
           session={activeSession}
           onResume={handleResumeSession}
-          onEndSession={() => dispatch(stopSession())}
+          onEndSession={() => {
+            dispatch(
+              recordWorkout({
+                planName: activeSession.planName,
+                startedAt: activeSession.startedAt,
+                exercises: activeSession.exercises,
+              }),
+            );
+            dispatch(stopSession());
+          }}
         />
       )}
       <View>
         <MonthCalendar
-            completedDays={[2, 3, 5, 6, 8, 10, 11]}
-            volumeKg={44820}
+          completedDays={completedDays}
+          volumeKg={volumeKg}
+          unit={profile.unit}
         />
       </View>
       <MuscleGrid muscles={weeklyMuscles} />

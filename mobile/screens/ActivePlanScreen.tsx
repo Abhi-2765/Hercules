@@ -8,6 +8,7 @@ import BackHeader from '../components/layout/BackHeader';
 import PlanExerciseRow from '../components/workout/PlanExerciseRow';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import { useAppDispatch, useAppSelector } from '../store';
+import { recordWorkout } from '../store/historySlice';
 import {
   selectExercise,
   stopSession,
@@ -76,6 +77,15 @@ export default function ActivePlanScreen({ navigation }: Props) {
   }
 
   function finishAndExit() {
+    if (session) {
+      dispatch(
+        recordWorkout({
+          planName: session.planName,
+          startedAt: session.startedAt,
+          exercises: session.exercises,
+        }),
+      );
+    }
     dispatch(stopSession());
     goHome();
   }

@@ -29,6 +29,7 @@ import { confirmOrStartSession } from '../lib/sessionGuard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
 import { selectHistory } from '../store/historySlice';
+import { selectProfile } from '../store/profileSlice';
 import { selectExercise, startSession } from '../store/sessionSlice';
 import { theme } from '../theme';
 import type { RootStackParamList } from '../types';
@@ -89,6 +90,8 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
     }
   }, [metricOptions, metric]);
 
+  const defaultRestSec = Number(useAppSelector(selectProfile).restSec) || 90;
+
   function handleStartExercise() {
     confirmOrStartSession({
       activeSession: activeSessionInStore,
@@ -99,6 +102,7 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
         dispatch(
           startSession({
             planName: null,
+            defaultRestSec,
             exercises: [
               {
                 name: exerciseName,

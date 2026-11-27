@@ -9,7 +9,7 @@ import { theme } from '../../theme';
 
 type Props = {
   item: SearchItem;
-  onPress: () => void;
+  onPress: (item: SearchItem) => void;
   selectable?: boolean;
   selected?: boolean;
 };
@@ -40,7 +40,7 @@ function ResultRow({ item, onPress, selectable = false, selected = false }: Prop
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(item)}
       style={({ pressed }) => pressed && styles.pressed}
       accessibilityRole={selectable ? 'checkbox' : 'button'}
       accessibilityState={selectable ? { checked: selected } : undefined}

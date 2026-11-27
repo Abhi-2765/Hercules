@@ -4,6 +4,8 @@ import sessionReducer from './sessionSlice';
 import plansReducer from './plansSlice';
 import historyReducer from './historySlice';
 import exercisesReducer from './exercisesSlice';
+import profileReducer from './profileSlice';
+import { persistenceMiddleware } from './persistence';
 
 export const store = configureStore({
   reducer: {
@@ -11,7 +13,10 @@ export const store = configureStore({
     plans: plansReducer,
     history: historyReducer,
     exercises: exercisesReducer,
+    profile: profileReducer,
   },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware().prepend(persistenceMiddleware.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

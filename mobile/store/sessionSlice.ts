@@ -57,16 +57,27 @@ const sessionSlice = createSlice({
   name: 'session',
   initialState,
   reducers: {
+    hydrateSession(state, action: PayloadAction<ActiveSession | null>) {
+      state.active = action.payload;
+    },
     startSession(
       state,
-      action: PayloadAction<{ planName: string | null; exercises: SessionExercise[] }>,
+      action: PayloadAction<{
+        planName: string | null;
+        exercises: SessionExercise[];
+        defaultRestSec?: number;
+      }>,
     ) {
+      const restSec =
+        action.payload.defaultRestSec && action.payload.defaultRestSec > 0
+          ? Math.round(action.payload.defaultRestSec)
+          : 90;
       state.active = {
         planName: action.payload.planName,
         exercises: action.payload.exercises,
         currentIndex: null,
         startedAt: Date.now(),
-        restTimer: createIdleRestTimer(90),
+        restTimer: createIdleRestTimer(restSec),
       };
     },
 
@@ -172,6 +183,7 @@ const sessionSlice = createSlice({
 });
 
 export const {
+  hydrateSession,
   startSession,
   selectExercise,
   logSet,

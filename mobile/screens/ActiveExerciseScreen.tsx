@@ -22,7 +22,7 @@ import {
 } from '../lib/exerciseTracking';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
-import { selectHistory } from '../store/historySlice';
+import { recordWorkout, selectHistory } from '../store/historySlice';
 import {
   dropLastSet,
   finishExercise,
@@ -196,6 +196,15 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
       dispatch(finishExercise());
       navigation.goBack();
     } else {
+      if (session) {
+        dispatch(
+          recordWorkout({
+            planName: session.planName,
+            startedAt: session.startedAt,
+            exercises: session.exercises,
+          }),
+        );
+      }
       dispatch(stopSession());
       navigation.navigate('Tabs', { screen: 'Home' });
     }

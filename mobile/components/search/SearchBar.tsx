@@ -53,6 +53,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.regular,
     fontSize: 16,
     paddingVertical: 12,
   },

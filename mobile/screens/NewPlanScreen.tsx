@@ -198,8 +198,8 @@ const styles = StyleSheet.create({
   },
   label: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 12,
-    fontWeight: '700',
     letterSpacing: 1,
   },
   input: {
@@ -210,6 +210,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.card,
     paddingHorizontal: theme.space.md,
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.regular,
     fontSize: 16,
   },
   inputError: {
@@ -217,10 +218,12 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: theme.colors.danger,
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
   },
   hintText: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
   },
   list: { flex: 1 },
@@ -237,11 +240,12 @@ const styles = StyleSheet.create({
   exerciseInfo: { flex: 1, gap: 2 },
   exerciseName: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 15,
-    fontWeight: '600',
   },
   exerciseMuscle: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
   },
   addBtnWrap: {

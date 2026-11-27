@@ -53,8 +53,8 @@ const styles = StyleSheet.create({
   },
   label: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 12,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
   labelActive: { color: theme.colors.textOnAccent },

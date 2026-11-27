@@ -44,6 +44,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: { flex: 1 },
-  name: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '600' },
-  meta: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 2 },
+  name: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 18 },
+  meta: { color: theme.colors.textSecondary, fontFamily: theme.fonts.regular, fontSize: 13, marginTop: 2 },
 });

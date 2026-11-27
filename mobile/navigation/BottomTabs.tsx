@@ -30,7 +30,11 @@ export default function BottomTabs() {
         ),
         tabBarActiveTintColor: theme.colors.accent,
         tabBarInactiveTintColor: theme.colors.textSecondary,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+        tabBarLabelStyle: {
+          fontFamily: theme.fonts.bold,
+          fontSize: 10,
+          letterSpacing: 0.8,
+        },
         tabBarStyle: {
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.border,

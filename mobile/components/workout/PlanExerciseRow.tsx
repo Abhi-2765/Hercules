@@ -103,13 +103,13 @@ const styles = StyleSheet.create({
   },
   name: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 16,
-    fontWeight: '600',
   },
   muscle: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 0.8,
     marginTop: 2,
     textTransform: 'uppercase',

@@ -33,8 +33,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   text: {
     color: theme.colors.textOnAccent,
+    fontFamily: theme.fonts.bold,
     fontSize: 18,
-    fontWeight: '700',
     letterSpacing: 1,
   },
 });

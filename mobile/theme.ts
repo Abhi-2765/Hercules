@@ -1,17 +1,17 @@
 export const theme = {
   colors: {
-    background: '#0B0B0B',
-    surface: '#121212',
-    surfaceRaised: '#161616',
-    surfaceHigh: '#2A2A2A',
-    surfaceActive: '#1E2922',
+    background: '#080808',
+    surface: '#111111',
+    surfaceRaised: '#171717',
+    surfaceHigh: '#262626',
+    surfaceActive: '#12261C',
 
     textPrimary: '#FFFFFF',
-    textSecondary: '#8A8A8A',
-    textOnAccent: '#0B0B0B',
+    textSecondary: '#8E8E8E',
+    textOnAccent: '#080808',
 
     accent: '#00FF88',
-    border: '#1F1F1F',
+    border: '#1E1E1E',
     danger: '#FF4D4D',
     dangerBorder: '#331A1A',
   },
@@ -29,7 +29,11 @@ export const theme = {
   },
   minTapHeight: 48,
   fonts: {
-    display: 'System', // switch to 'SpaceGrotesk' once we add the font
-    body: 'System',    // switch to 'Inter' once we add the font
+    regular: 'PlusJakartaSans_400Regular',
+    medium: 'PlusJakartaSans_500Medium',
+    semiBold: 'PlusJakartaSans_600SemiBold',
+    bold: 'PlusJakartaSans_700Bold',
+    display: 'PlusJakartaSans_700Bold',
+    body: 'PlusJakartaSans_400Regular',
   },
 } as const;

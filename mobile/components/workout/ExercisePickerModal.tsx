@@ -182,8 +182,8 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: theme.colors.textOnAccent,
+    fontFamily: theme.fonts.bold,
     fontSize: 11,
-    fontWeight: '700',
   },
   controls: {
     paddingHorizontal: theme.space.md,
@@ -208,11 +208,12 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   name: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 15,
-    fontWeight: '600',
   },
   muscle: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
   },
   empty: {
@@ -224,6 +225,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 14,
   },
   footer: {

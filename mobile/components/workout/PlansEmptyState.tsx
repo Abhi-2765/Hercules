@@ -47,12 +47,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 18,
-    fontWeight: '600',
     marginTop: theme.space.md,
   },
   subtitle: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 14,
     textAlign: 'center',
     marginTop: theme.space.xs,

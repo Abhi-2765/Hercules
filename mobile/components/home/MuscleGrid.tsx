@@ -50,9 +50,9 @@ const styles = StyleSheet.create({
     marginBottom: theme.space.md,
   },
   titleLeft: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
-  title: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '600' },
-  count: { color: theme.colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
-  countDone: { color: theme.colors.accent, fontSize: 18 },
+  title: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 18 },
+  count: { color: theme.colors.textSecondary, fontFamily: theme.fonts.bold, fontSize: 12, letterSpacing: 0.5 },
+  countDone: { color: theme.colors.accent, fontFamily: theme.fonts.bold, fontSize: 18 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: theme.space.sm },
   item: {
     width: '48.5%',
@@ -68,8 +68,8 @@ const styles = StyleSheet.create({
   itemLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.surfaceHigh },
   dotTrained: { backgroundColor: theme.colors.accent },
-  name: { color: theme.colors.textPrimary, fontSize: 14, fontWeight: '600', letterSpacing: 0.5 },
+  name: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 14, letterSpacing: 0.5 },
   nameRest: { color: theme.colors.textSecondary },
-  status: { color: theme.colors.textSecondary, fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+  status: { color: theme.colors.textSecondary, fontFamily: theme.fonts.bold, fontSize: 10, letterSpacing: 0.8 },
   statusTrained: { color: theme.colors.accent },
 });

@@ -23,16 +23,18 @@ type Props = CompositeScreenProps<
 export default function WorkoutScreen({navigation}: Props) {
   const plans = useAppSelector(selectPlans);
   return (
-    <Screen scroll={false}>
-      <View style={styles.topBar}>
+    <Screen
+      scroll={false}
+      header={
         <TopBar
           title="Workout"
           showBell={false}
           onSearchPress={() => {
-            navigation.navigate('Search')
+            navigation.navigate('Search');
           }}
         />
-      </View>
+      }
+    >
 
       <FlatList
         style={styles.list}
@@ -65,10 +67,6 @@ export default function WorkoutScreen({navigation}: Props) {
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    paddingHorizontal: theme.space.md,
-    paddingVertical: theme.space.sm,
-  },
   list: { flex: 1 },
   listContent: { padding: theme.space.md, gap: 12 },
   footer: {

@@ -45,11 +45,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   info: { padding: theme.space.sm },
-  name: { color: theme.colors.textPrimary, fontSize: 15, fontWeight: '600' },
+  name: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 15 },
   muscle: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 10,
-    fontWeight: '700',
     letterSpacing: 1,
     marginTop: 4,
   },

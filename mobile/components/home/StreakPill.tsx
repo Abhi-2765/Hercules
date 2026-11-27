@@ -34,8 +34,8 @@ const styles = StyleSheet.create({
   },
   text: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 1,
   },
 });

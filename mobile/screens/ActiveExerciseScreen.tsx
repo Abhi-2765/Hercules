@@ -287,13 +287,13 @@ const styles = StyleSheet.create({
   headerCenter: { flex: 1, alignItems: 'center', paddingHorizontal: theme.space.xs },
   headerTitle: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 16,
-    fontWeight: '700',
   },
   headerSubtitle: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 10,
-    fontWeight: '700',
     letterSpacing: 1,
     marginTop: 2,
     textTransform: 'uppercase',
@@ -319,21 +319,21 @@ const styles = StyleSheet.create({
   loggedRight: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
   loggedSetNum: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 13,
-    fontWeight: '700',
     width: 48,
   },
   metricPair: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   loggedVal: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 18,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   loggedUnit: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 10,
-    fontWeight: '700',
     letterSpacing: 0.6,
   },
   dropTag: {
@@ -344,8 +344,8 @@ const styles = StyleSheet.create({
   },
   dropTagText: {
     color: theme.colors.danger,
+    fontFamily: theme.fonts.bold,
     fontSize: 9,
-    fontWeight: '700',
   },
   activeCard: {
     padding: theme.space.md,
@@ -363,8 +363,8 @@ const styles = StyleSheet.create({
   activeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   activeSetTitle: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 18,
-    fontWeight: '700',
   },
   currentBadge: {
     paddingHorizontal: 8,
@@ -374,8 +374,8 @@ const styles = StyleSheet.create({
   },
   currentBadgeText: {
     color: theme.colors.textOnAccent,
+    fontFamily: theme.fonts.bold,
     fontSize: 10,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
   dropBtn: {
@@ -391,8 +391,8 @@ const styles = StyleSheet.create({
   },
   dropBtnText: {
     color: theme.colors.danger,
+    fontFamily: theme.fonts.bold,
     fontSize: 10,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
   dropBtnTextActive: {
@@ -418,15 +418,15 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 10,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
   bigInput: {
     width: '100%',
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 30,
-    fontWeight: '700',
     textAlign: 'left',
     paddingVertical: 4,
   },
@@ -437,11 +437,12 @@ const styles = StyleSheet.create({
   },
   lastSetText: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
   },
   lastSetStrong: {
     color: theme.colors.textPrimary,
-    fontWeight: '700',
+    fontFamily: theme.fonts.bold,
   },
   restBar: {
     flexDirection: 'row',
@@ -457,15 +458,15 @@ const styles = StyleSheet.create({
   restLeft: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   restLabel: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
   restRight: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   restTimer: {
     color: theme.colors.accent,
+    fontFamily: theme.fonts.bold,
     fontSize: 16,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   restBtn: {
@@ -476,8 +477,8 @@ const styles = StyleSheet.create({
   },
   restBtnText: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 11,
-    fontWeight: '700',
   },
   finishBtn: {
     minHeight: 64,
@@ -498,6 +499,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
     fontSize: 15,
     textAlign: 'center',
   },

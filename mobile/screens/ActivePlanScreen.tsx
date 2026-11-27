@@ -30,8 +30,8 @@ const STATUS_CONFIG: Record<ExerciseStatus, { color: string; bg: string }> = {
     bg: '#132238',
   },
   pending: {
-    color: '#FACC15',
-    bg: '#2B2410',
+    color: '#C2A661',
+    bg: '#1E1B14',
   },
 };
 
@@ -160,8 +160,8 @@ const styles = StyleSheet.create({
   },
   timerText: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 13,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   list: { flex: 1 },

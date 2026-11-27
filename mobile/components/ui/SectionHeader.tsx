@@ -27,8 +27,8 @@ const styles = StyleSheet.create({
   },
   label: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 1,
   },
   badge: {
@@ -37,5 +37,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  count: { color: theme.colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  count: { color: theme.colors.textSecondary, fontFamily: theme.fonts.semiBold, fontSize: 12 },
 });

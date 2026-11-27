@@ -85,6 +85,6 @@ const styles = StyleSheet.create({
   results: { paddingHorizontal: theme.space.md, paddingBottom: theme.space.lg, gap: 12 },
   gridRow: { justifyContent: 'space-between' },
   empty: { alignItems: 'center', paddingVertical: 64, gap: theme.space.sm },
-  emptyTitle: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '600' },
-  emptyText: { color: theme.colors.textSecondary, fontSize: 14 },
+  emptyTitle: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 18 },
+  emptyText: { color: theme.colors.textSecondary, fontFamily: theme.fonts.regular, fontSize: 14 },
 });

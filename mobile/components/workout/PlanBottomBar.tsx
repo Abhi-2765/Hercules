@@ -68,14 +68,14 @@ const styles = StyleSheet.create({
   },
   planName: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 12,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
   countText: {
     color: theme.colors.accent,
+    fontFamily: theme.fonts.bold,
     fontSize: 12,
-    fontWeight: '700',
     letterSpacing: 0.8,
   },
 });

@@ -37,9 +37,9 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: -0.2,
     marginHorizontal: theme.space.xs,
   },
 });

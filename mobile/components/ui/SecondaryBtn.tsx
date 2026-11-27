@@ -64,12 +64,12 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   text: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 15,
-    fontWeight: '700',
     letterSpacing: 1,
   },
   dashedText: {
     color: theme.colors.textPrimary,
-    fontWeight: '600',
+    fontFamily: theme.fonts.semiBold,
   },
 });

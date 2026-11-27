@@ -2,11 +2,13 @@ import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import sessionReducer from './sessionSlice';
 import plansReducer from './plansSlice';
+import historyReducer from './historySlice';
 
 export const store = configureStore({
   reducer: {
     session: sessionReducer,
     plans: plansReducer,
+    history: historyReducer,
   },
 });
 

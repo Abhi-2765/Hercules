@@ -1,0 +1,452 @@
+import { useMemo, useState } from 'react';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import ExerciseChart from '../components/history/ExerciseChart';
+import MetricSheetModal from '../components/history/MetricSheetModal';
+import {
+  METRIC_OPTIONS,
+  RANGE_OPTIONS,
+  filterByRange,
+  formatDelta,
+  formatMetricValue,
+  formatShortDate,
+  getExerciseSessions,
+  getMetricValue,
+  type MetricKey,
+  type RangeKey,
+} from '../lib/exerciseAnalytics';
+import { useAppSelector } from '../store';
+import { selectHistory } from '../store/historySlice';
+import { theme } from '../theme';
+import type { RootStackParamList } from '../types';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseAnalytics'>;
+
+function formatMuscleLabel(muscle: string): string {
+  if (!muscle) return '';
+  return muscle.charAt(0).toUpperCase() + muscle.slice(1).toLowerCase();
+}
+
+export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
+  const { exerciseName, muscle } = route.params;
+  const history = useAppSelector(selectHistory);
+
+  const [metric, setMetric] = useState<MetricKey>('maxWeight');
+  const [range, setRange] = useState<RangeKey>('1M');
+  const [sheetVisible, setSheetVisible] = useState(false);
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+
+  const allSessions = useMemo(
+    () => getExerciseSessions(history, exerciseName),
+    [history, exerciseName],
+  );
+
+  const sessions = useMemo(
+    () => filterByRange(allSessions, range),
+    [allSessions, range],
+  );
+
+  const allTimePeakId = useMemo(() => {
+    if (allSessions.length === 0) return null;
+    let best = allSessions[0];
+    for (let i = 1; i < allSessions.length; i++) {
+      if (getMetricValue(allSessions[i], metric) >= getMetricValue(best, metric)) {
+        best = allSessions[i];
+      }
+    }
+    return best.id;
+  }, [allSessions, metric]);
+
+  const metricMeta =
+    METRIC_OPTIONS.find((m) => m.key === metric) ?? METRIC_OPTIONS[0];
+
+  const activeIdx =
+    scrubIndex !== null && scrubIndex >= 0 && scrubIndex < sessions.length
+      ? scrubIndex
+      : sessions.length - 1;
+  const activeSession = activeIdx >= 0 ? sessions[activeIdx] : undefined;
+  const prevSession = activeIdx > 0 ? sessions[activeIdx - 1] : undefined;
+
+  const heroValue = activeSession
+    ? formatMetricValue(getMetricValue(activeSession, metric))
+    : '—';
+  const delta = activeSession
+    ? formatDelta(
+        getMetricValue(activeSession, metric),
+        prevSession ? getMetricValue(prevSession, metric) : undefined,
+      )
+    : { text: 'No sessions logged yet', tone: 'neutral' as const };
+
+  const reversedLogs = useMemo(() => [...sessions].reverse(), [sessions]);
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          hitSlop={8}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={22} color={theme.colors.textPrimary} />
+        </Pressable>
+        <View style={styles.headerText}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {exerciseName}
+          </Text>
+          <Text style={styles.headerMuscle}>{formatMuscleLabel(muscle)}</Text>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        scrollEnabled={!isScrubbing}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.heroRow}>
+          <View style={styles.heroLeft}>
+            <View style={styles.heroValueRow}>
+              <Text style={styles.heroValue}>{heroValue}</Text>
+              {activeSession && (
+                <Text style={styles.heroUnit}>{metricMeta.unit}</Text>
+              )}
+            </View>
+            <View style={styles.deltaRow}>
+              <Text
+                style={[
+                  styles.deltaText,
+                  delta.tone === 'positive' && styles.deltaPositive,
+                  delta.tone === 'negative' && styles.deltaNegative,
+                ]}
+              >
+                {delta.text}
+              </Text>
+              {prevSession && (
+                <Text style={styles.deltaSuffix}>since last session</Text>
+              )}
+            </View>
+          </View>
+
+          <Pressable
+            onPress={() => setSheetVisible(true)}
+            style={styles.metricPill}
+            accessibilityLabel="Select metric"
+          >
+            <Text style={styles.metricPillText}>{metricMeta.label}</Text>
+            <Ionicons
+              name={sheetVisible ? 'chevron-up' : 'chevron-down'}
+              size={15}
+              color={theme.colors.textSecondary}
+            />
+          </Pressable>
+        </View>
+
+        <ExerciseChart
+          sessions={sessions}
+          metric={metric}
+          unit={metricMeta.unit}
+          activeIndex={scrubIndex}
+          onActiveIndexChange={setScrubIndex}
+          onScrubStateChange={setIsScrubbing}
+        />
+
+        <View style={styles.rangeRow}>
+          {RANGE_OPTIONS.map((opt) => {
+            const active = opt === range;
+            return (
+              <Pressable
+                key={opt}
+                onPress={() => {
+                  setRange(opt);
+                  setScrubIndex(null);
+                }}
+                style={[styles.rangeBtn, active && styles.rangeBtnActive]}
+              >
+                <Text
+                  style={[styles.rangeText, active && styles.rangeTextActive]}
+                >
+                  {opt}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.logsSection}>
+          <View style={styles.logsHeader}>
+            <Text style={styles.logsTitle}>All logs</Text>
+            <Text style={styles.logsCount}>
+              {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
+            </Text>
+          </View>
+
+          {reversedLogs.length === 0 ? (
+            <View style={styles.emptyLogs}>
+              <Text style={styles.emptyLogsText}>
+                No logged sets for {exerciseName} in this range.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.logsList}>
+              {reversedLogs.map((item) => {
+                const isPr = item.id === allTimePeakId;
+                return (
+                  <View key={item.id} style={styles.logCard}>
+                    <View style={styles.logLeft}>
+                      <Text style={styles.logBest}>
+                        {formatMetricValue(item.bestSet.weight)} kg ×{' '}
+                        {item.bestSet.reps}
+                      </Text>
+                      <Text style={styles.logMeta}>
+                        {item.setCount} {item.setCount === 1 ? 'set' : 'sets'} ·{' '}
+                        {item.volume.toLocaleString('en-US')} kg volume
+                      </Text>
+                    </View>
+
+                    <View style={styles.logRight}>
+                      <Text style={styles.logDate}>
+                        {formatShortDate(item.startedAt)}
+                      </Text>
+                      {isPr && (
+                        <View style={styles.prBadge}>
+                          <Text style={styles.prBadgeText}>PR</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <MetricSheetModal
+        visible={sheetVisible}
+        selected={metric}
+        onSelect={setMetric}
+        onClose={() => setSheetVisible(false)}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  header: {
+    height: 56,
+    paddingHorizontal: theme.space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -6,
+  },
+  headerText: {
+    flex: 1,
+  },
+  headerTitle: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 18,
+    letterSpacing: -0.2,
+  },
+  headerMuscle: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    padding: theme.space.md,
+    paddingBottom: theme.space.xl,
+    gap: theme.space.md,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: theme.space.sm,
+  },
+  heroLeft: {
+    flex: 1,
+  },
+  heroValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  heroValue: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 40,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+  },
+  heroUnit: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 20,
+  },
+  deltaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  deltaText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 13,
+  },
+  deltaPositive: {
+    color: theme.colors.accent,
+  },
+  deltaNegative: {
+    color: theme.colors.danger,
+  },
+  deltaSuffix: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 13,
+  },
+  metricPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginTop: 6,
+  },
+  metricPillText: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 12,
+  },
+  rangeRow: {
+    flexDirection: 'row',
+    gap: theme.space.sm,
+  },
+  rangeBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: theme.radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  rangeBtnActive: {
+    backgroundColor: theme.colors.surfaceRaised,
+    borderColor: theme.colors.border,
+  },
+  rangeText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 13,
+    letterSpacing: 0.4,
+  },
+  rangeTextActive: {
+    color: theme.colors.accent,
+  },
+  logsSection: {
+    gap: theme.space.sm,
+    marginTop: theme.space.xs,
+  },
+  logsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  logsTitle: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 18,
+  },
+  logsCount: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 13,
+  },
+  logsList: {
+    gap: theme.space.sm,
+  },
+  logCard: {
+    padding: theme.space.md,
+    borderRadius: theme.radius.card,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  logLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  logBest: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 16,
+  },
+  logMeta: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 13,
+  },
+  logRight: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  logDate: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 13,
+  },
+  prBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: theme.colors.surfaceActive,
+    borderWidth: 1,
+    borderColor: theme.colors.accent,
+  },
+  prBadgeText: {
+    color: theme.colors.accent,
+    fontFamily: theme.fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.8,
+  },
+  emptyLogs: {
+    paddingVertical: theme.space.lg,
+    alignItems: 'center',
+  },
+  emptyLogsText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 14,
+  },
+});

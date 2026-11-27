@@ -31,8 +31,7 @@ export default function HomeScreen({ navigation }: Props) {
   });
 
   return (
-    <Screen>
-        <TopBar title="Hercules" />
+    <Screen header={<TopBar title="Hercules" />}>
         <View style={styles.header}>
         <View>
           <Text style={styles.date}>{today.toUpperCase()}</Text>
@@ -62,14 +61,14 @@ const styles = StyleSheet.create({
   },
   date: {
     color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: 12,
-    fontWeight: '600',
     letterSpacing: 1,
   },
   greeting: {
     color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
     fontSize: 24,
-    fontWeight: '700',
     marginTop: theme.space.xs,
   },
 });

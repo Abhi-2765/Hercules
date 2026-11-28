@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   View,
   Text,
   TextInput,
@@ -8,7 +10,9 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import BackHeader from '../layout/BackHeader';
 import ConfirmModal from '../ui/ConfirmModal';
 import PrimaryBtn from '../ui/PrimaryBtn';
 import {
@@ -86,30 +90,15 @@ export default function CreateExerciseModal({ visible, onClose }: Props) {
   return (
     <Modal
       visible={visible}
-      transparent
       animationType="slide"
       onRequestClose={resetAndClose}
     >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={resetAndClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-          <View style={styles.header}>
-            <Text style={styles.title}>New Custom Exercise</Text>
-            <Pressable
-              onPress={resetAndClose}
-              hitSlop={8}
-              style={styles.closeBtn}
-              accessibilityLabel="Close"
-            >
-              <Ionicons
-                name="close"
-                size={20}
-                color={theme.colors.textSecondary}
-              />
-            </Pressable>
-          </View>
-
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+        <BackHeader title="New Custom Exercise" onBack={resetAndClose} />
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.body}
@@ -225,8 +214,8 @@ export default function CreateExerciseModal({ visible, onClose }: Props) {
           <View style={styles.footer}>
             <PrimaryBtn title="Create Exercise" onPress={handleSave} />
           </View>
-        </View>
-      </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
 
       <ConfirmModal
         visible={warnState !== null}
@@ -240,42 +229,12 @@ export default function CreateExerciseModal({ visible, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  screen: {
     flex: 1,
-    justifyContent: 'flex-end',
+    backgroundColor: theme.colors.background,
   },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-  },
-  sheet: {
-    maxHeight: '88%',
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: theme.space.md,
-    paddingTop: theme.space.sm,
-    paddingBottom: theme.space.lg,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.surfaceHigh,
-    marginBottom: theme.space.sm,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.space.md,
+  flex: {
+    flex: 1,
   },
   title: {
     color: theme.colors.textPrimary,
@@ -291,11 +250,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
-    flexGrow: 0,
+    flex: 1,
   },
   body: {
+    padding: theme.space.md,
     gap: theme.space.md,
-    paddingBottom: theme.space.md,
   },
   section: {
     gap: theme.space.sm,
@@ -402,6 +361,10 @@ const styles = StyleSheet.create({
     color: theme.colors.accent,
   },
   footer: {
+    paddingHorizontal: theme.space.md,
     paddingTop: theme.space.sm,
+    paddingBottom: theme.space.md,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
   },
 });

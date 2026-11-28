@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../theme';
 import Screen from '../components/layout/Screen';
@@ -19,7 +19,7 @@ import {
   selectHistory,
   type WorkoutRecord,
 } from '../store/historySlice';
-import { selectProfile } from '../store/profileSlice';
+import { selectProfile, type WeekStartDay } from '../store/profileSlice';
 import { selectExercise, stopSession } from '../store/sessionSlice';
 import type { RootStackParamList, TabParamList } from '../types';
 import TopBar from '../components/layout/TopBar';
@@ -37,10 +37,11 @@ function toDateKey(ts: number): string {
   return `${y}-${m}-${day}`;
 }
 
-function getMonthlyCompletedDays(history: WorkoutRecord[]): number[] {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
+function getMonthlyCompletedDays(
+  history: WorkoutRecord[],
+  year: number,
+  month: number,
+): number[] {
   const days = new Set<number>();
 
   for (const record of history) {
@@ -84,14 +85,31 @@ const WEEKLY_MUSCLES: WeeklyMuscleKey[] = [
   'Cardio',
 ];
 
-function getStartOfWeekMs(): number {
+function getWeekRangeMs(
+  weekStartDay: WeekStartDay = 0,
+  weekOffset = 0,
+): { startMs: number; endMs: number; label: string } {
   const now = new Date();
   const day = now.getDay();
-  const diffToMon = day === 0 ? 6 : day - 1;
+  const diff = (day - weekStartDay + 7) % 7;
   const start = new Date(now);
-  start.setDate(now.getDate() - diffToMon);
+  start.setDate(now.getDate() - diff + weekOffset * 7);
   start.setHours(0, 0, 0, 0);
-  return start.getTime();
+
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
+
+  const endDisplay = new Date(start);
+  endDisplay.setDate(start.getDate() + 6);
+
+  const fmt = (d: Date) =>
+    d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+  return {
+    startMs: start.getTime(),
+    endMs: end.getTime(),
+    label: `${fmt(start)} – ${fmt(endDisplay)}`,
+  };
 }
 
 function addMuscleToken(token: string, trained: Set<WeeklyMuscleKey>) {
@@ -120,12 +138,13 @@ function addMuscleToken(token: string, trained: Set<WeeklyMuscleKey>) {
 function getWeeklyMuscles(
   history: WorkoutRecord[],
   secondaryByName: Map<string, string[]>,
+  startMs: number,
+  endMs: number,
 ): WeeklyMuscle[] {
-  const weekStart = getStartOfWeekMs();
   const trained = new Set<WeeklyMuscleKey>();
 
   for (const record of history) {
-    if (record.startedAt < weekStart) continue;
+    if (record.startedAt < startMs || record.startedAt >= endMs) continue;
     for (const ex of record.exercises) {
       if (ex.sets.length === 0) continue;
       addMuscleToken(ex.muscle, trained);
@@ -195,6 +214,11 @@ export default function HomeScreen({ navigation }: Props) {
   const activeSession = useAppSelector((state) => state.session.active);
   const history = useAppSelector(selectHistory);
   const allExercises = useAppSelector(selectAllExercises);
+  const [calDate, setCalDate] = useState(() => {
+    const d = new Date();
+    return { year: d.getFullYear(), month: d.getMonth() };
+  });
+  const [weekOffset, setWeekOffset] = useState(0);
   const secondaryByName = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const ex of allExercises) {
@@ -204,14 +228,44 @@ export default function HomeScreen({ navigation }: Props) {
     }
     return map;
   }, [allExercises]);
+  const weekRange = useMemo(
+    () => getWeekRangeMs(profile.weekStart, weekOffset),
+    [profile.weekStart, weekOffset],
+  );
   const weeklyMuscles = useMemo(
-    () => getWeeklyMuscles(history, secondaryByName),
-    [history, secondaryByName],
+    () =>
+      getWeeklyMuscles(
+        history,
+        secondaryByName,
+        weekRange.startMs,
+        weekRange.endMs,
+      ),
+    [history, secondaryByName, weekRange],
   );
   const completedDays = useMemo(
-    () => getMonthlyCompletedDays(history),
-    [history],
+    () => getMonthlyCompletedDays(history, calDate.year, calDate.month),
+    [history, calDate.year, calDate.month],
   );
+
+  function handlePrevMonth() {
+    setCalDate((prev) =>
+      prev.month === 0
+        ? { year: prev.year - 1, month: 11 }
+        : { year: prev.year, month: prev.month - 1 },
+    );
+  }
+
+  function handleNextMonth() {
+    const now = new Date();
+    setCalDate((prev) => {
+      if (prev.year === now.getFullYear() && prev.month === now.getMonth()) {
+        return prev;
+      }
+      return prev.month === 11
+        ? { year: prev.year + 1, month: 0 }
+        : { year: prev.year, month: prev.month + 1 };
+    });
+  }
   const streakDays = useMemo(() => getStreakDays(history), [history]);
 
   const today = new Date().toLocaleDateString('en-US', {
@@ -272,9 +326,31 @@ export default function HomeScreen({ navigation }: Props) {
         />
       )}
       <View>
-        <MonthCalendar completedDays={completedDays} />
+        <MonthCalendar
+          year={calDate.year}
+          month={calDate.month}
+          completedDays={completedDays}
+          onPrevMonth={handlePrevMonth}
+          onNextMonth={handleNextMonth}
+          onDayPress={(d) =>
+            navigation.navigate('DayLog', { dateMs: d.getTime() })
+          }
+        />
       </View>
-      <MuscleGrid muscles={weeklyMuscles} />
+      <MuscleGrid
+        muscles={weeklyMuscles}
+        title={
+          weekOffset === 0
+            ? 'This Week'
+            : weekOffset === -1
+              ? 'Last Week'
+              : `${Math.abs(weekOffset)} Weeks Ago`
+        }
+        weekLabel={weekRange.label}
+        onPrevWeek={() => setWeekOffset((w) => w - 1)}
+        onNextWeek={() => setWeekOffset((w) => Math.min(0, w + 1))}
+        canNextWeek={weekOffset < 0}
+      />
     </Screen>
   );
 }

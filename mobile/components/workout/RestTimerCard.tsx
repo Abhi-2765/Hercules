@@ -13,12 +13,20 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import {
   adjustRestTimer,
   pauseRestTimer,
+  pauseStopwatch,
+  resetStopwatch,
   resumeRestTimer,
   selectRestTimer,
+  selectStopwatch,
   startRestTimer,
+  startStopwatch,
   stopRestTimer,
 } from '../../store/sessionSlice';
 import { theme } from '../../theme';
+
+type Props = {
+  onUseStopwatchTime?: (seconds: number) => void;
+};
 
 function formatRest(sec: number): string {
   const mins = Math.floor(sec / 60);
@@ -26,9 +34,21 @@ function formatRest(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export default function RestTimerCard() {
+function formatStopwatch(ms: number): string {
+  const totalTenths = Math.floor(Math.max(0, ms) / 100);
+  const tenths = totalTenths % 10;
+  const totalSec = Math.floor(totalTenths / 10);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
+export default function RestTimerCard({ onUseStopwatchTime }: Props) {
   const dispatch = useAppDispatch();
   const timer = useAppSelector(selectRestTimer);
+  const stopwatch = useAppSelector(selectStopwatch);
+  const [mode, setMode] = useState<'rest' | 'stopwatch'>('rest');
+
   const status = timer?.status ?? 'idle';
   const totalSec = timer?.totalSec ?? 90;
   const endsAt = timer?.endsAt ?? null;
@@ -38,6 +58,24 @@ export default function RestTimerCard() {
     String(timer?.defaultSec ?? 90),
   );
   const [displaySec, setDisplaySec] = useState(storedRemaining);
+
+  const swStatus = stopwatch?.status ?? 'idle';
+  const swStartedAt = stopwatch?.startedAt ?? null;
+  const swAccumulated = stopwatch?.accumulatedMs ?? 0;
+  const [swDisplayMs, setSwDisplayMs] = useState(swAccumulated);
+
+  useEffect(() => {
+    if (swStatus !== 'running' || swStartedAt === null) {
+      setSwDisplayMs(swAccumulated);
+      return;
+    }
+    const tick = () => {
+      setSwDisplayMs(swAccumulated + Math.max(0, Date.now() - swStartedAt));
+    };
+    tick();
+    const id = setInterval(tick, 100);
+    return () => clearInterval(id);
+  }, [swStatus, swStartedAt, swAccumulated]);
 
   useEffect(() => {
     if (status !== 'running' || endsAt === null) {
@@ -82,9 +120,119 @@ export default function RestTimerCard() {
   const progress =
     totalSec > 0 ? Math.min(1, Math.max(0, displaySec / totalSec)) : 0;
 
+  const swSeconds = Math.round(swDisplayMs / 1000);
+
   return (
     <View style={styles.card}>
-      {status === 'idle' ? (
+      <View style={styles.modeTabs}>
+        <Pressable
+          onPress={() => setMode('rest')}
+          style={[styles.modeTab, mode === 'rest' && styles.modeTabActive]}
+        >
+          <Text
+            style={[
+              styles.modeTabText,
+              mode === 'rest' && styles.modeTabTextActive,
+            ]}
+          >
+            REST TIMER
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setMode('stopwatch')}
+          style={[styles.modeTab, mode === 'stopwatch' && styles.modeTabActive]}
+        >
+          <Text
+            style={[
+              styles.modeTabText,
+              mode === 'stopwatch' && styles.modeTabTextActive,
+            ]}
+          >
+            STOPWATCH
+          </Text>
+        </Pressable>
+      </View>
+
+      {mode === 'stopwatch' ? (
+        <View style={styles.activeWrap}>
+          <View style={styles.row}>
+            <View style={styles.left}>
+              <Ionicons
+                name="stopwatch-outline"
+                size={20}
+                color={
+                  swStatus === 'running'
+                    ? theme.colors.accent
+                    : theme.colors.textSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.countdown,
+                  swStatus === 'paused' && styles.countdownPaused,
+                ]}
+              >
+                {formatStopwatch(swDisplayMs)}
+              </Text>
+            </View>
+
+            <View style={styles.controls}>
+              {onUseStopwatchTime && swSeconds > 0 && (
+                <Pressable
+                  onPress={() => onUseStopwatchTime(swSeconds)}
+                  style={({ pressed }) => [
+                    styles.useTimeBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.useTimeText}>USE</Text>
+                </Pressable>
+              )}
+
+              <Pressable
+                onPress={() =>
+                  swStatus === 'running'
+                    ? dispatch(pauseStopwatch())
+                    : dispatch(startStopwatch())
+                }
+                style={({ pressed }) => [
+                  styles.ctrlBtn,
+                  swStatus !== 'running' && styles.swPlayBtn,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityLabel={
+                  swStatus === 'running' ? 'Pause stopwatch' : 'Start stopwatch'
+                }
+              >
+                <Ionicons
+                  name={swStatus === 'running' ? 'pause' : 'play'}
+                  size={16}
+                  color={
+                    swStatus === 'running'
+                      ? theme.colors.textPrimary
+                      : theme.colors.textOnAccent
+                  }
+                />
+              </Pressable>
+
+              <Pressable
+                onPress={() => dispatch(resetStopwatch())}
+                style={({ pressed }) => [
+                  styles.ctrlBtn,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityLabel="Reset stopwatch"
+              >
+                <Ionicons
+                  name="refresh"
+                  size={16}
+                  color={theme.colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : status === 'idle' ? (
         <View style={styles.row}>
           <View style={styles.left}>
             <Ionicons
@@ -359,5 +507,51 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  modeTabs: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.sm,
+    padding: 3,
+    marginBottom: theme.space.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  modeTabActive: {
+    backgroundColor: theme.colors.surfaceHigh,
+  },
+  modeTabText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  modeTabTextActive: {
+    color: theme.colors.accent,
+  },
+  swPlayBtn: {
+    backgroundColor: theme.colors.accent,
+  },
+  useTimeBtn: {
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceActive,
+    borderWidth: 1,
+    borderColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  useTimeText: {
+    color: theme.colors.accent,
+    fontFamily: theme.fonts.bold,
+    fontSize: 11,
+    letterSpacing: 0.6,
   },
 });

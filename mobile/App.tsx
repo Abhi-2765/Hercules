@@ -32,6 +32,7 @@ import ActiveExerciseScreen from './screens/ActiveExerciseScreen';
 import ExerciseDetailScreen from './screens/ExerciseDetailScreen';
 import ExerciseAnalyticsScreen from './screens/ExerciseAnalyticsScreen';
 import PlanHistoryScreen from './screens/PlanHistoryScreen';
+import DayLogScreen from './screens/DayLogScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -75,6 +76,7 @@ function AppContent({ ready }: { ready: boolean }) {
         <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} />
         <Stack.Screen name="ExerciseAnalytics" component={ExerciseAnalyticsScreen} />
         <Stack.Screen name="PlanHistory" component={PlanHistoryScreen} />
+        <Stack.Screen name="DayLog" component={DayLogScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -102,12 +104,17 @@ export default function App() {
         store.dispatch(hydrateCustomExercises(initial.customExercises));
         store.dispatch(hydrateSession(initial.activeSession));
 
-        if (initial.hasMoreHistory && initial.history.length > 0) {
+        if (
+          initial.hasMoreHistory &&
+          initial.history.length > 0 &&
+          initial.profile?.email
+        ) {
+          const userEmail = initial.profile.email;
           const oldestEndedAt =
             initial.history[initial.history.length - 1].endedAt;
           setTimeout(() => {
             if (!active) return;
-            loadOlderHistory(oldestEndedAt)
+            loadOlderHistory(userEmail, oldestEndedAt)
               .then((older) => {
                 if (active && older.length > 0) {
                   store.dispatch(appendHistory(older));

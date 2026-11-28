@@ -29,12 +29,21 @@ export type RestTimerState = {
   endsAt: number | null;
 };
 
+export type StopwatchStatus = 'idle' | 'running' | 'paused';
+
+export type StopwatchState = {
+  status: StopwatchStatus;
+  startedAt: number | null;
+  accumulatedMs: number;
+};
+
 export type ActiveSession = {
   planName: string | null; // null = no plan (single or freestyle exercises)
   exercises: SessionExercise[];
   currentIndex: number | null;
   startedAt: number;
   restTimer: RestTimerState;
+  stopwatch?: StopwatchState;
 };
 
 function createIdleRestTimer(defaultSec = 90): RestTimerState {
@@ -44,6 +53,14 @@ function createIdleRestTimer(defaultSec = 90): RestTimerState {
     totalSec: defaultSec,
     remainingSec: defaultSec,
     endsAt: null,
+  };
+}
+
+function createIdleStopwatch(): StopwatchState {
+  return {
+    status: 'idle',
+    startedAt: null,
+    accumulatedMs: 0,
   };
 }
 
@@ -78,6 +95,7 @@ const sessionSlice = createSlice({
         currentIndex: null,
         startedAt: Date.now(),
         restTimer: createIdleRestTimer(restSec),
+        stopwatch: createIdleStopwatch(),
       };
     },
 
@@ -179,6 +197,37 @@ const sessionSlice = createSlice({
       if (!session) return;
       session.restTimer = createIdleRestTimer(session.restTimer.defaultSec);
     },
+
+    startStopwatch(state) {
+      const session = state.active;
+      if (!session) return;
+      const sw = session.stopwatch ?? createIdleStopwatch();
+      if (sw.status === 'running') return;
+      session.stopwatch = {
+        status: 'running',
+        startedAt: Date.now(),
+        accumulatedMs: sw.accumulatedMs,
+      };
+    },
+
+    pauseStopwatch(state) {
+      const session = state.active;
+      if (!session?.stopwatch || session.stopwatch.status !== 'running') return;
+      const sw = session.stopwatch;
+      const elapsed =
+        sw.accumulatedMs + (sw.startedAt !== null ? Date.now() - sw.startedAt : 0);
+      session.stopwatch = {
+        status: 'paused',
+        startedAt: null,
+        accumulatedMs: elapsed,
+      };
+    },
+
+    resetStopwatch(state) {
+      const session = state.active;
+      if (!session) return;
+      session.stopwatch = createIdleStopwatch();
+    },
   },
 });
 
@@ -196,6 +245,9 @@ export const {
   resumeRestTimer,
   adjustRestTimer,
   stopRestTimer,
+  startStopwatch,
+  pauseStopwatch,
+  resetStopwatch,
 } = sessionSlice.actions;
 
 export const selectCurrentExercise = (state: { session: SessionState }) => {
@@ -206,5 +258,8 @@ export const selectCurrentExercise = (state: { session: SessionState }) => {
 
 export const selectRestTimer = (state: { session: SessionState }) =>
   state.session.active?.restTimer ?? null;
+
+export const selectStopwatch = (state: { session: SessionState }) =>
+  state.session.active?.stopwatch ?? null;
 
 export default sessionSlice.reducer;

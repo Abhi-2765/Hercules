@@ -1,9 +1,15 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Card from '../ui/Card';
 import { theme } from '../../theme';
 
 type Props = {
+  year: number;
+  month: number;
   completedDays: number[];
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onDayPress?: (date: Date) => void;
 };
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -25,18 +31,64 @@ function buildWeeks(year: number, month: number): (number | null)[][] {
   return weeks;
 }
 
-export default function MonthCalendar({ completedDays }: Props) {
+export default function MonthCalendar({
+  year,
+  month,
+  completedDays,
+  onPrevMonth,
+  onNextMonth,
+  onDayPress,
+}: Props) {
   const now = new Date();
+  const isCurrentMonth =
+    year === now.getFullYear() && month === now.getMonth();
   const today = now.getDate();
-  const month = now.toLocaleString('default', { month: 'long' });
-  const weeks = buildWeeks(now.getFullYear(), now.getMonth());
+  const monthLabel = new Date(year, month, 1).toLocaleString('default', {
+    month: 'long',
+    year: year === now.getFullYear() ? undefined : 'numeric',
+  });
+  const weeks = buildWeeks(year, month);
 
   const done = completedDays.length;
 
   return (
     <Card>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>{month}</Text>
+        <View style={styles.monthNav}>
+          <Pressable
+            onPress={onPrevMonth}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.navBtn,
+              pressed && styles.pressed,
+            ]}
+            accessibilityLabel="Previous month"
+          >
+            <Ionicons
+              name="chevron-back"
+              size={18}
+              color={theme.colors.textPrimary}
+            />
+          </Pressable>
+          <Text style={styles.title}>{monthLabel}</Text>
+          <Pressable
+            onPress={onNextMonth}
+            disabled={isCurrentMonth}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.navBtn,
+              isCurrentMonth && styles.navBtnDisabled,
+              pressed && !isCurrentMonth && styles.pressed,
+            ]}
+            accessibilityLabel="Next month"
+          >
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={theme.colors.textPrimary}
+            />
+          </Pressable>
+        </View>
         <Text style={styles.progress}>
             <Text style={styles.progressDone}>
                 {done} <Text style={styles.dayText}>Days</Text>
@@ -58,8 +110,41 @@ export default function MonthCalendar({ completedDays }: Props) {
             {week.map((day, di) => {
               if (day === null) return <View key={di} style={styles.cell} />;
               const isDone = completedDays.includes(day);
-              const isToday = day === today;
-              const isFuture = day > today;
+              const isToday = isCurrentMonth && day === today;
+              const isFuture = isCurrentMonth && day > today;
+              const cellContent = (
+                <Text
+                  style={[
+                    styles.dayText,
+                    isFuture && styles.dayTextFuture,
+                    (isDone || isToday) && styles.dayTextDark,
+                  ]}
+                >
+                  {day}
+                </Text>
+              );
+
+              if (!isFuture && onDayPress) {
+                return (
+                  <Pressable
+                    key={di}
+                    onPress={() =>
+                      onDayPress(new Date(year, month, day, 12, 0, 0))
+                    }
+                    style={({ pressed }) => [
+                      styles.cell,
+                      styles.cellFilled,
+                      isDone && styles.cellDone,
+                      isToday && !isDone && styles.cellToday,
+                      isToday && isDone && styles.cellTodayDone,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    {cellContent}
+                  </Pressable>
+                );
+              }
+
               return (
                 <View
                   key={di}
@@ -72,15 +157,7 @@ export default function MonthCalendar({ completedDays }: Props) {
                     isToday && isDone && styles.cellTodayDone,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.dayText,
-                      isFuture && styles.dayTextFuture,
-                      (isDone || isToday) && styles.dayTextDark,
-                    ]}
-                  >
-                    {day}
-                  </Text>
+                  {cellContent}
                 </View>
               );
             })}
@@ -121,6 +198,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: theme.space.md,
+  },
+  monthNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+  },
+  navBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navBtnDisabled: {
+    opacity: 0.3,
   },
   title: { color: theme.colors.textPrimary, fontFamily: theme.fonts.semiBold, fontSize: 18 },
   progress: {
@@ -175,4 +270,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.8,
   },
+  pressed: { opacity: 0.75 },
 });

@@ -12,8 +12,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  findUserByEmail,
+  loginExistingUser,
+  registerNewUser,
+  type InitialDbState,
+} from '../db/database';
 import { useAppDispatch } from '../store';
-import { setProfile, type WeightUnit } from '../store/profileSlice';
+import { hydrateCustomExercises } from '../store/exercisesSlice';
+import { hydrateHistory } from '../store/historySlice';
+import { hydratePlans } from '../store/plansSlice';
+import { hydrateProfile, type WeightUnit } from '../store/profileSlice';
+import { hydrateSession } from '../store/sessionSlice';
 import { theme } from '../theme';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,8 +40,18 @@ export default function OnboardingScreen() {
   const [restSec, setRestSec] = useState('90');
   const [heightCm, setHeightCm] = useState('175');
   const [weightVal, setWeightVal] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function handleNextStep() {
+  function hydrateAll(state: InitialDbState) {
+    dispatch(hydratePlans(state.plans));
+    dispatch(hydrateHistory(state.history));
+    dispatch(hydrateCustomExercises(state.customExercises));
+    dispatch(hydrateSession(state.activeSession));
+    dispatch(hydrateProfile(state.profile));
+  }
+
+  async function handleNextStep() {
+    if (busy) return;
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
 
@@ -45,20 +65,38 @@ export default function OnboardingScreen() {
     }
 
     setError(null);
-    setStep(2);
+    setBusy(true);
+    try {
+      const existing = await findUserByEmail(trimmedEmail);
+      if (existing) {
+        const restored = await loginExistingUser(trimmedEmail, trimmedName);
+        hydrateAll(restored);
+        return;
+      }
+      setStep(2);
+    } catch {
+      setError('Could not check existing account. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function handleFinish(useDefaults = false) {
-    dispatch(
-      setProfile({
+  async function handleFinish(useDefaults = false) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const created = await registerNewUser({
         name: name.trim(),
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         unit: useDefaults ? 'kg' : unit,
         restSec: useDefaults ? '90' : restSec.trim() || '90',
         heightCm: useDefaults ? '175' : heightCm.trim() || '175',
         weightVal: useDefaults ? '' : weightVal.trim(),
-      }),
-    );
+      });
+      hydrateAll(created);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

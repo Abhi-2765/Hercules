@@ -5,14 +5,20 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
 import BackHeader from '../components/layout/BackHeader';
 import Card from '../components/ui/Card';
+import ActionSheetModal from '../components/ui/ActionSheetModal';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import {
   formatSetSummary,
   getBestSet,
   resolveExerciseTracking,
 } from '../lib/exerciseTracking';
-import { useAppSelector } from '../store';
+import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
-import { selectHistory } from '../store/historySlice';
+import {
+  deleteWorkoutRecord,
+  selectHistory,
+  type WorkoutRecord,
+} from '../store/historySlice';
 import { selectPlans } from '../store/plansSlice';
 import type { LoggedSet } from '../store/sessionSlice';
 import { theme } from '../theme';
@@ -49,9 +55,12 @@ function formatVolume(volume: number): string {
 
 export default function PlanHistoryScreen({ navigation, route }: Props) {
   const { planName } = route.params;
+  const dispatch = useAppDispatch();
   const history = useAppSelector(selectHistory);
   const plans = useAppSelector(selectPlans);
   const allExercises = useAppSelector(selectAllExercises);
+  const [actionSession, setActionSession] = useState<WorkoutRecord | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const normalizedPlanName = planName.trim().toLowerCase();
 
@@ -173,6 +182,8 @@ export default function PlanHistoryScreen({ navigation, route }: Props) {
               <Card key={session.id} style={styles.dateCard}>
                 <Pressable
                   onPress={() => toggleSession(session.id)}
+                  onLongPress={() => setActionSession(session)}
+                  delayLongPress={300}
                   style={styles.dateHeader}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isSessionOpen }}
@@ -312,6 +323,49 @@ export default function PlanHistoryScreen({ navigation, route }: Props) {
           })
         )}
       </ScrollView>
+
+      <ActionSheetModal
+        visible={actionSession !== null}
+        title={actionSession?.planName ?? 'Freestyle Workout'}
+        subtitle={
+          actionSession ? formatDate(actionSession.startedAt) : undefined
+        }
+        onClose={() => setActionSession(null)}
+        options={
+          actionSession
+            ? [
+                {
+                  label: 'Edit in Day Log',
+                  icon: 'create-outline',
+                  tone: 'accent',
+                  onPress: () =>
+                    navigation.navigate('DayLog', {
+                      dateMs: actionSession.startedAt,
+                    }),
+                },
+                {
+                  label: 'Delete Workout Log',
+                  icon: 'trash-outline',
+                  tone: 'danger',
+                  onPress: () => setDeleteId(actionSession.id),
+                },
+              ]
+            : []
+        }
+      />
+
+      <ConfirmModal
+        visible={deleteId !== null}
+        title="Delete Workout Log"
+        message="Are you sure you want to delete this workout log? This cannot be undone."
+        cancelText="Cancel"
+        confirmText="Delete"
+        onCancel={() => setDeleteId(null)}
+        onConfirm={() => {
+          if (deleteId) dispatch(deleteWorkoutRecord(deleteId));
+          setDeleteId(null);
+        }}
+      />
     </Screen>
   );
 }

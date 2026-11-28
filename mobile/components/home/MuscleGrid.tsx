@@ -2,6 +2,7 @@ import {
   View,
   Text,
   Image,
+  Pressable,
   StyleSheet,
   type ImageSourcePropType,
 } from 'react-native';
@@ -27,6 +28,11 @@ export type WeeklyMuscle = {
 
 type Props = {
   muscles: WeeklyMuscle[];
+  title?: string;
+  weekLabel?: string;
+  onPrevWeek?: () => void;
+  onNextWeek?: () => void;
+  canNextWeek?: boolean;
 };
 
 const MUSCLE_IMAGES: Partial<Record<WeeklyMuscleKey, ImageSourcePropType>> = {
@@ -40,7 +46,14 @@ const MUSCLE_IMAGES: Partial<Record<WeeklyMuscleKey, ImageSourcePropType>> = {
   Forearms: require('../../assets/muscles/forearms.jpg'),
 };
 
-export default function MuscleGrid({ muscles }: Props) {
+export default function MuscleGrid({
+  muscles,
+  title = 'This Week',
+  weekLabel,
+  onPrevWeek,
+  onNextWeek,
+  canNextWeek = false,
+}: Props) {
   const trainedCount = muscles.filter((m) => m.trained).length;
   const rows: WeeklyMuscle[][] = [];
   for (let i = 0; i < muscles.length; i += 3) {
@@ -50,7 +63,50 @@ export default function MuscleGrid({ muscles }: Props) {
   return (
     <Card>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>This Week</Text>
+        <View style={styles.weekNav}>
+          {onPrevWeek && (
+            <Pressable
+              onPress={onPrevWeek}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.navBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityLabel="Previous week"
+            >
+              <Ionicons
+                name="chevron-back"
+                size={16}
+                color={theme.colors.textPrimary}
+              />
+            </Pressable>
+          )}
+          <View>
+            <Text style={styles.title}>{title}</Text>
+            {weekLabel ? (
+              <Text style={styles.weekLabel}>{weekLabel}</Text>
+            ) : null}
+          </View>
+          {onNextWeek && (
+            <Pressable
+              onPress={onNextWeek}
+              disabled={!canNextWeek}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.navBtn,
+                !canNextWeek && styles.navBtnDisabled,
+                pressed && canNextWeek && styles.pressed,
+              ]}
+              accessibilityLabel="Next week"
+            >
+              <Ionicons
+                name="chevron-forward"
+                size={16}
+                color={theme.colors.textPrimary}
+              />
+            </Pressable>
+          )}
+        </View>
         <Text style={styles.count}>
           <Text style={styles.countDone}>{trainedCount}</Text> / {muscles.length}
         </Text>
@@ -106,6 +162,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: theme.space.md,
+  },
+  weekNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+  },
+  navBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navBtnDisabled: {
+    opacity: 0.3,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
+  weekLabel: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.medium,
+    fontSize: 11,
   },
   title: {
     color: theme.colors.textPrimary,

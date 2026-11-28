@@ -60,6 +60,20 @@ export function computePaceSeconds(
     : durationSec / distance;
 }
 
+export type WeightUnit = 'kg' | 'lb';
+
+const LB_PER_KG = 2.20462262;
+
+export function toDisplayWeight(kg: number, unit: WeightUnit = 'kg'): number {
+  const val = unit === 'lb' ? kg * LB_PER_KG : kg;
+  return Math.round(val * 10) / 10;
+}
+
+export function toStorageKg(val: number, unit: WeightUnit = 'kg'): number {
+  const kg = unit === 'lb' ? val / LB_PER_KG : val;
+  return Math.round(kg * 100) / 100;
+}
+
 export function formatNumber(value: number): string {
   const rounded = Math.round(value * 10) / 10;
   if (Number.isInteger(rounded)) {
@@ -72,14 +86,15 @@ export function formatSetSummary(
   set: LoggedSet,
   trackingType: TrackingType,
   distanceUnit: DistanceUnit = 'km',
+  unit: WeightUnit = 'kg',
 ): string {
   switch (trackingType) {
     case 'weight_reps':
-      return `${formatNumber(set.weight ?? 0)} kg × ${set.reps ?? 0}`;
+      return `${formatNumber(toDisplayWeight(set.weight ?? 0, unit))} ${unit} × ${set.reps ?? 0}`;
     case 'reps_only': {
       const base = `${set.reps ?? 0} reps`;
       return set.weight && set.weight > 0
-        ? `${base} (+${formatNumber(set.weight)} kg)`
+        ? `${base} (+${formatNumber(toDisplayWeight(set.weight, unit))} ${unit})`
         : base;
     }
     case 'duration':

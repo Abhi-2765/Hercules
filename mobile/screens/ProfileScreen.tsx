@@ -13,23 +13,92 @@ import Screen from '../components/layout/Screen';
 import TopBar from '../components/layout/TopBar';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import CreateExerciseModal from '../components/workout/CreateExerciseModal';
-import { TRACKING_TYPE_OPTIONS } from '../lib/exerciseTracking';
+import { logoutUser } from '../db/database';
+import { exportWorkoutDataToExcel } from '../lib/exportExcel';
+import {
+  toDisplayWeight,
+  toStorageKg,
+  TRACKING_TYPE_OPTIONS,
+} from '../lib/exerciseTracking';
 import { capitalize } from '../lib/format';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   deleteCustomExercise,
+  hydrateCustomExercises,
   selectCustomExercises,
 } from '../store/exercisesSlice';
+import { hydrateHistory } from '../store/historySlice';
+import { hydratePlans, selectPlans } from '../store/plansSlice';
 import {
+  logoutProfile,
   selectProfile,
   updateProfileSettings,
+  type WeekStartDay,
   type WeightUnit,
 } from '../store/profileSlice';
+import { hydrateSession } from '../store/sessionSlice';
 import { theme } from '../theme';
 
 type Unit = WeightUnit;
-type EditField = 'height' | 'weight' | 'rest' | null;
+type EditField = 'name' | 'height' | 'weight' | 'rest' | null;
 type FeedbackType = 'bug' | 'feature';
+
+type BmiInfo = {
+  bmi: number;
+  label: 'Underweight' | 'Normal' | 'Overweight' | 'Obese';
+  color: string;
+  markerPct: number;
+  minHealthy: number;
+  maxHealthy: number;
+};
+
+const WEEK_DAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+function getBmiInfo(
+  heightCmStr: string,
+  weightStr: string,
+  unit: Unit,
+): BmiInfo | null {
+  const hCm = parseFloat(heightCmStr);
+  const wVal = parseFloat(weightStr);
+  if (Number.isNaN(hCm) || hCm <= 0 || Number.isNaN(wVal) || wVal <= 0) {
+    return null;
+  }
+  const hM = hCm / 100;
+  const wKg = toStorageKg(wVal, unit);
+  const bmi = Math.round((wKg / (hM * hM)) * 10) / 10;
+
+  let label: BmiInfo['label'] = 'Normal';
+  let color: string = theme.colors.accent;
+  if (bmi < 18.5) {
+    label = 'Underweight';
+    color = '#3B82F6';
+  } else if (bmi < 25) {
+    label = 'Normal';
+    color = theme.colors.accent;
+  } else if (bmi < 30) {
+    label = 'Overweight';
+    color = '#F59E0B';
+  } else {
+    label = 'Obese';
+    color = theme.colors.danger;
+  }
+
+  const clamped = Math.min(40, Math.max(15, bmi));
+  const markerPct = Math.round(((clamped - 15) / 25) * 100);
+  const minHealthy = Math.round(toDisplayWeight(18.5 * hM * hM, unit));
+  const maxHealthy = Math.round(toDisplayWeight(24.9 * hM * hM, unit));
+
+  return { bmi, label, color, markerPct, minHealthy, maxHealthy };
+}
 
 type RowProps = {
   label: string;
@@ -71,17 +140,32 @@ function getInitials(name: string): string {
 export default function ProfileScreen() {
   const dispatch = useAppDispatch();
   const profile = useAppSelector(selectProfile);
+  const plans = useAppSelector(selectPlans);
   const customExercises = useAppSelector(selectCustomExercises);
-  const { name, email, unit, heightCm, weightVal, restSec } = profile;
+  const { name, email, unit, heightCm, weightVal, restSec, weekStart } = profile;
+  const [exporting, setExporting] = useState(false);
+  const bmiInfo = getBmiInfo(heightCm, weightVal, unit);
 
-  const setUnit = (next: Unit) =>
-    dispatch(updateProfileSettings({ unit: next }));
+  const setUnit = (next: Unit) => {
+    if (next === unit) return;
+    const parsed = parseFloat(weightVal);
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      const kg = toStorageKg(parsed, unit);
+      const converted = toDisplayWeight(kg, next);
+      dispatch(
+        updateProfileSettings({ unit: next, weightVal: String(converted) }),
+      );
+    } else {
+      dispatch(updateProfileSettings({ unit: next }));
+    }
+  };
 
   const [editField, setEditField] = useState<EditField>(null);
   const [draftVal, setDraftVal] = useState('');
 
   const [myExercisesOpen, setMyExercisesOpen] = useState(false);
   const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
+  const [weekDayOpen, setWeekDayOpen] = useState(false);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     message: string;
@@ -108,13 +192,17 @@ export default function ProfileScreen() {
 
   function openEditor(field: Exclude<EditField, null>) {
     setEditField(field);
-    if (field === 'height') setDraftVal(heightCm);
+    if (field === 'name') setDraftVal(name);
+    else if (field === 'height') setDraftVal(heightCm);
     else if (field === 'weight') setDraftVal(weightVal);
     else setDraftVal(restSec);
   }
 
   function saveEditor() {
     const cleaned = draftVal.trim();
+    if (editField === 'name' && cleaned) {
+      dispatch(updateProfileSettings({ name: cleaned }));
+    }
     if (editField === 'height' && cleaned) {
       dispatch(updateProfileSettings({ heightCm: cleaned }));
     }
@@ -127,24 +215,47 @@ export default function ProfileScreen() {
     setEditField(null);
   }
 
+  async function handleExportExcel() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await exportWorkoutDataToExcel(profile, plans);
+    } catch (err) {
+      setConfirmState({
+        title: 'Export Failed',
+        message:
+          err instanceof Error ? err.message : 'Could not export Excel file.',
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleLogout() {
+    setConfirmState(null);
+    await logoutUser();
+    dispatch(hydratePlans([]));
+    dispatch(hydrateHistory([]));
+    dispatch(hydrateCustomExercises([]));
+    dispatch(hydrateSession(null));
+    dispatch(logoutProfile());
+  }
+
   const editorMeta =
-    editField === 'height'
-      ? { title: 'Height (cm)', placeholder: '175' }
-      : editField === 'weight'
-        ? { title: `Body weight (${unit})`, placeholder: '72' }
-        : { title: 'Rest timer (seconds)', placeholder: '90' };
+    editField === 'name'
+      ? { title: 'Your Name', placeholder: 'Enter your name', numeric: false }
+      : editField === 'height'
+        ? { title: 'Height (cm)', placeholder: '175', numeric: true }
+        : editField === 'weight'
+          ? { title: `Body weight (${unit})`, placeholder: '72', numeric: true }
+          : { title: 'Rest timer (seconds)', placeholder: '90', numeric: true };
 
   const handleTag = `@${(name || 'athlete').toLowerCase().replace(/\s+/g, '')}`;
 
   return (
     <Screen header={<TopBar title="Profile" showBell={false} />}>
       <Pressable
-        onPress={() =>
-          setConfirmState({
-            title: name || 'Athlete',
-            message: `${handleTag}\n${email}`,
-          })
-        }
+        onPress={() => openEditor('name')}
         style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
       >
         <View style={styles.accountLeft}>
@@ -163,6 +274,11 @@ export default function ProfileScreen() {
             </Text>
           </View>
         </View>
+        <Ionicons
+          name="create-outline"
+          size={20}
+          color={theme.colors.textSecondary}
+        />
       </Pressable>
 
       <View style={styles.section}>
@@ -181,6 +297,79 @@ export default function ProfileScreen() {
             mutedValue={!weightVal}
             onPress={() => openEditor('weight')}
           />
+        </View>
+
+        <View style={styles.bmiCard}>
+          <View style={styles.bmiHeader}>
+            <View>
+              <Text style={styles.bmiLabel}>BODY MASS INDEX (BMI)</Text>
+              <Text style={styles.bmiValue}>
+                {bmiInfo ? bmiInfo.bmi.toFixed(1) : '—'}
+              </Text>
+            </View>
+            {bmiInfo ? (
+              <View
+                style={[
+                  styles.bmiBadge,
+                  { borderColor: bmiInfo.color },
+                ]}
+              >
+                <Text style={[styles.bmiBadgeText, { color: bmiInfo.color }]}>
+                  {bmiInfo.label.toUpperCase()}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.bmiHint}>Add height &amp; weight</Text>
+            )}
+          </View>
+
+          <View style={styles.bmiBarWrap}>
+            <View style={styles.bmiBar}>
+              <View style={[styles.bmiSeg, { flex: 3.5, backgroundColor: '#3B82F6' }]} />
+              <View style={[styles.bmiSeg, { flex: 6.5, backgroundColor: theme.colors.accent }]} />
+              <View style={[styles.bmiSeg, { flex: 5, backgroundColor: '#F59E0B' }]} />
+              <View style={[styles.bmiSeg, { flex: 10, backgroundColor: theme.colors.danger }]} />
+            </View>
+            {bmiInfo && (
+              <View
+                style={[
+                  styles.bmiMarker,
+                  {
+                    left: `${bmiInfo.markerPct}%`,
+                    borderColor: bmiInfo.color,
+                  },
+                ]}
+              />
+            )}
+          </View>
+
+          <View style={styles.bmiScaleLabels}>
+            <View style={{ flex: 3.5, alignItems: 'center' }}>
+              <Text style={styles.bmiScaleText}>&lt;18.5</Text>
+              <Text style={styles.bmiCatText}>Under</Text>
+            </View>
+            <View style={{ flex: 6.5, alignItems: 'center' }}>
+              <Text style={styles.bmiScaleText}>18.5–24.9</Text>
+              <Text style={styles.bmiCatText}>Normal</Text>
+            </View>
+            <View style={{ flex: 5, alignItems: 'center' }}>
+              <Text style={styles.bmiScaleText}>25–29.9</Text>
+              <Text style={styles.bmiCatText}>Over</Text>
+            </View>
+            <View style={{ flex: 10, alignItems: 'center' }}>
+              <Text style={styles.bmiScaleText}>30+</Text>
+              <Text style={styles.bmiCatText}>Obese</Text>
+            </View>
+          </View>
+
+          {bmiInfo && (
+            <Text style={styles.bmiHealthyRange}>
+              Healthy range for {heightCm} cm:{' '}
+              <Text style={styles.bmiHealthyHighlight}>
+                {bmiInfo.minHealthy}–{bmiInfo.maxHealthy} {unit}
+              </Text>
+            </Text>
+          )}
         </View>
       </View>
 
@@ -226,6 +415,14 @@ export default function ProfileScreen() {
             value={`${restSec}s`}
             onPress={() => openEditor('rest')}
           />
+
+          <View style={styles.divider} />
+
+          <SettingRow
+            label="Week starts"
+            value={WEEK_DAYS[weekStart]}
+            onPress={() => setWeekDayOpen(true)}
+          />
         </View>
       </View>
 
@@ -247,6 +444,17 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>BACKUP &amp; EXPORT</Text>
+        <View style={styles.groupCard}>
+          <SettingRow
+            label={exporting ? 'Exporting Excel...' : 'Export data (Excel)'}
+            value=".xlsx"
+            onPress={handleExportExcel}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>FEEDBACK</Text>
         <View style={styles.groupCard}>
           <SettingRow
@@ -260,9 +468,10 @@ export default function ProfileScreen() {
         onPress={() =>
           setConfirmState({
             title: 'Log out',
-            message: 'Are you sure you want to log out?',
+            message:
+              'Your data stays saved on this device. Log back in with the same email anytime to restore it.',
             confirmText: 'Log out',
-            onConfirm: () => setConfirmState(null),
+            onConfirm: handleLogout,
           })
         }
         style={({ pressed }) => [styles.logoutBtn, pressed && styles.pressed]}
@@ -281,8 +490,11 @@ export default function ProfileScreen() {
             <Text style={styles.modalTitle}>{editorMeta.title}</Text>
             <TextInput
               value={draftVal}
-              onChangeText={(t) => setDraftVal(t.replace(/[^0-9.]/g, ''))}
-              keyboardType="decimal-pad"
+              onChangeText={(t) =>
+                setDraftVal(editorMeta.numeric ? t.replace(/[^0-9.]/g, '') : t)
+              }
+              keyboardType={editorMeta.numeric ? 'decimal-pad' : 'default'}
+              autoCapitalize={editorMeta.numeric ? 'none' : 'words'}
               placeholder={editorMeta.placeholder}
               placeholderTextColor={theme.colors.textSecondary}
               autoFocus
@@ -509,6 +721,68 @@ export default function ProfileScreen() {
         visible={createExerciseOpen}
         onClose={() => setCreateExerciseOpen(false)}
       />
+
+      <Modal
+        visible={weekDayOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setWeekDayOpen(false)}
+      >
+        <View style={styles.feedbackOverlay}>
+          <Pressable
+            style={styles.feedbackBackdrop}
+            onPress={() => setWeekDayOpen(false)}
+          />
+          <View style={styles.feedbackSheet}>
+            <View style={styles.feedbackHeader}>
+              <Text style={styles.modalTitle}>Week Starts On</Text>
+              <Pressable onPress={() => setWeekDayOpen(false)} hitSlop={8}>
+                <Ionicons
+                  name="close"
+                  size={22}
+                  color={theme.colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+            {WEEK_DAYS.map((dayName, idx) => {
+              const selected = weekStart === idx;
+              return (
+                <Pressable
+                  key={dayName}
+                  onPress={() => {
+                    dispatch(
+                      updateProfileSettings({
+                        weekStart: idx as WeekStartDay,
+                      }),
+                    );
+                    setWeekDayOpen(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.customRow,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.customName,
+                      selected && { color: theme.colors.accent },
+                    ]}
+                  >
+                    {dayName}
+                  </Text>
+                  {selected && (
+                    <Ionicons
+                      name="checkmark"
+                      size={20}
+                      color={theme.colors.accent}
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
 
       <ConfirmModal
         visible={confirmState !== null}
@@ -847,5 +1121,96 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontFamily: theme.fonts.regular,
     fontSize: 12,
+  },
+  bmiCard: {
+    marginTop: theme.space.sm,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.space.md,
+    gap: theme.space.sm,
+  },
+  bmiHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  bmiLabel: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  bmiValue: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.bold,
+    fontSize: 26,
+    marginTop: 2,
+  },
+  bmiBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    backgroundColor: theme.colors.surfaceRaised,
+  },
+  bmiBadgeText: {
+    fontFamily: theme.fonts.bold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  bmiHint: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+  },
+  bmiBarWrap: {
+    position: 'relative',
+    justifyContent: 'center',
+    height: 18,
+  },
+  bmiBar: {
+    flexDirection: 'row',
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    gap: 2,
+  },
+  bmiSeg: {
+    height: '100%',
+  },
+  bmiMarker: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: theme.colors.textPrimary,
+    borderWidth: 3,
+    marginLeft: -7,
+  },
+  bmiScaleLabels: {
+    flexDirection: 'row',
+    gap: 2,
+  },
+  bmiScaleText: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 10,
+  },
+  bmiCatText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 9,
+  },
+  bmiHealthyRange: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  bmiHealthyHighlight: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
   },
 });

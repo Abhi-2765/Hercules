@@ -38,25 +38,50 @@ const historySlice = createSlice({
       action: PayloadAction<{
         planName: string | null;
         startedAt: number;
+        endedAt?: number;
         exercises: SessionExercise[];
       }>,
     ) {
-      const { planName, startedAt, exercises } = action.payload;
+      const { planName, startedAt, endedAt, exercises } = action.payload;
       const loggedExercises = exercises.filter((e) => e.sets.length > 0);
       if (loggedExercises.length === 0) return;
       state.items.unshift({
         id: `h-${Date.now()}`,
         planName,
         startedAt,
-        endedAt: Date.now(),
+        endedAt: endedAt ?? Date.now(),
         exercises: loggedExercises,
       });
+      state.items.sort((a, b) => b.endedAt - a.endedAt);
+    },
+    updateWorkoutRecord(
+      state,
+      action: PayloadAction<{ id: string; exercises: SessionExercise[] }>,
+    ) {
+      const idx = state.items.findIndex((w) => w.id === action.payload.id);
+      if (idx === -1) return;
+      const nonEmpty = action.payload.exercises.filter(
+        (e) => e.sets.length > 0,
+      );
+      if (nonEmpty.length === 0) {
+        state.items.splice(idx, 1);
+      } else {
+        state.items[idx].exercises = nonEmpty;
+      }
+    },
+    deleteWorkoutRecord(state, action: PayloadAction<string>) {
+      state.items = state.items.filter((w) => w.id !== action.payload);
     },
   },
 });
 
-export const { hydrateHistory, appendHistory, recordWorkout } =
-  historySlice.actions;
+export const {
+  hydrateHistory,
+  appendHistory,
+  recordWorkout,
+  updateWorkoutRecord,
+  deleteWorkoutRecord,
+} = historySlice.actions;
 
 export const selectHistory = (state: { history: HistoryState }) =>
   state.history.items;

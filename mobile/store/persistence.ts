@@ -7,6 +7,7 @@ import {
   saveProfile,
   softDeleteCustomExercise,
   softDeletePlan,
+  softDeleteWorkoutRecord,
   upsertPlan,
 } from '../db/database';
 import {
@@ -14,7 +15,12 @@ import {
   deleteCustomExercise,
   type default as exercisesReducer,
 } from './exercisesSlice';
-import { recordWorkout, type default as historyReducer } from './historySlice';
+import {
+  deleteWorkoutRecord,
+  recordWorkout,
+  updateWorkoutRecord,
+  type default as historyReducer,
+} from './historySlice';
 import {
   addPlan,
   deletePlan,
@@ -34,10 +40,13 @@ import {
   finishExercise,
   logSet,
   pauseRestTimer,
+  pauseStopwatch,
+  resetStopwatch,
   resumeRestTimer,
   selectExercise,
   startRestTimer,
   startSession,
+  startStopwatch,
   stopRestTimer,
   stopSession,
   type default as sessionReducer,
@@ -59,37 +68,52 @@ const startListening =
 startListening({
   matcher: isAnyOf(setProfile, updateProfileSettings),
   effect: async (_action, api) => {
-    const { name, email, unit, heightCm, weightVal, restSec } =
+    const { name, email, unit, heightCm, weightVal, restSec, weekStart } =
       api.getState().profile;
-    await saveProfile({ name, email, unit, heightCm, weightVal, restSec });
+    await saveProfile({
+      name,
+      email,
+      unit,
+      heightCm,
+      weightVal,
+      restSec,
+      weekStart,
+    });
   },
 });
 
 startListening({
   actionCreator: addPlan,
   effect: async (_action, api) => {
-    const added = api.getState().plans.items[0];
-    if (added) await upsertPlan(added);
+    const state = api.getState();
+    const added = state.plans.items[0];
+    if (added && state.profile.email) {
+      await upsertPlan(added, state.profile.email);
+    }
   },
 });
 
 startListening({
   actionCreator: updatePlan,
   effect: async (action, api) => {
-    const updated = api.getState().plans.items.find(
-      (p) => p.id === action.payload.id,
-    );
-    if (updated) await upsertPlan(updated);
+    const state = api.getState();
+    const updated = state.plans.items.find((p) => p.id === action.payload.id);
+    if (updated && state.profile.email) {
+      await upsertPlan(updated, state.profile.email);
+    }
   },
 });
 
 startListening({
   actionCreator: markPlanUsed,
   effect: async (action, api) => {
-    const plan = api.getState().plans.items.find(
+    const state = api.getState();
+    const plan = state.plans.items.find(
       (p) => p.name.toLowerCase() === action.payload.name.toLowerCase(),
     );
-    if (plan) await upsertPlan(plan);
+    if (plan && state.profile.email) {
+      await upsertPlan(plan, state.profile.email);
+    }
   },
 });
 
@@ -104,9 +128,10 @@ startListening({
   actionCreator: recordWorkout,
   effect: async (action, api) => {
     const prevTopId = api.getOriginalState().history.items[0]?.id;
-    const latest = api.getState().history.items[0];
-    if (latest && latest.id !== prevTopId) {
-      await insertWorkoutRecord(latest);
+    const state = api.getState();
+    const latest = state.history.items[0];
+    if (latest && latest.id !== prevTopId && state.profile.email) {
+      await insertWorkoutRecord(latest, state.profile.email);
       if (action.payload.planName) {
         api.dispatch(
           markPlanUsed({
@@ -120,12 +145,33 @@ startListening({
 });
 
 startListening({
+  actionCreator: updateWorkoutRecord,
+  effect: async (action, api) => {
+    const state = api.getState();
+    const updated = state.history.items.find((w) => w.id === action.payload.id);
+    if (updated && state.profile.email) {
+      await insertWorkoutRecord(updated, state.profile.email);
+    } else if (!updated) {
+      await softDeleteWorkoutRecord(action.payload.id);
+    }
+  },
+});
+
+startListening({
+  actionCreator: deleteWorkoutRecord,
+  effect: async (action) => {
+    await softDeleteWorkoutRecord(action.payload);
+  },
+});
+
+startListening({
   actionCreator: addCustomExercise,
   effect: async (_action, api) => {
     const prevTopId = api.getOriginalState().exercises.customItems[0]?.id;
-    const latest = api.getState().exercises.customItems[0];
-    if (latest && latest.id !== prevTopId) {
-      await insertCustomExercise(latest);
+    const state = api.getState();
+    const latest = state.exercises.customItems[0];
+    if (latest && latest.id !== prevTopId && state.profile.email) {
+      await insertCustomExercise(latest, state.profile.email);
     }
   },
 });
@@ -150,6 +196,9 @@ startListening({
     resumeRestTimer,
     adjustRestTimer,
     stopRestTimer,
+    startStopwatch,
+    pauseStopwatch,
+    resetStopwatch,
   ),
   effect: async (_action, api) => {
     const active = api.getState().session.active;

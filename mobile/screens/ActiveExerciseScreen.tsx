@@ -19,10 +19,17 @@ import RestTimerCard from '../components/workout/RestTimerCard';
 import {
   formatSetSummary,
   resolveExerciseTracking,
+  toDisplayWeight,
+  toStorageKg,
 } from '../lib/exerciseTracking';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
-import { recordWorkout, selectHistory } from '../store/historySlice';
+import {
+  recordWorkout,
+  selectHistory,
+  updateWorkoutRecord,
+} from '../store/historySlice';
+import { selectProfile } from '../store/profileSlice';
 import {
   dropLastSet,
   finishExercise,
@@ -43,13 +50,29 @@ function splitDuration(sec?: number): { mins: string; secs: string } {
   return { mins: String(m), secs: String(s).padStart(2, '0') };
 }
 
-export default function ActiveExerciseScreen({ navigation }: Props) {
+export default function ActiveExerciseScreen({ navigation, route }: Props) {
+  const dayLog = route.params?.dayLog;
+  const isDayLogMode = Boolean(dayLog);
+
   const dispatch = useAppDispatch();
   const session = useAppSelector((state) => state.session.active);
-  const exercise = useAppSelector(selectCurrentExercise);
+  const storeExercise = useAppSelector(selectCurrentExercise);
   const allExercises = useAppSelector(selectAllExercises);
   const history = useAppSelector(selectHistory);
-  const isFromPlan = session?.planName !== null;
+  const unit = useAppSelector(selectProfile).unit;
+
+  const [dayLogSets, setDayLogSets] = useState<LoggedSet[]>(
+    () => dayLog?.exercise.sets ?? [],
+  );
+  const [editingSetIndex, setEditingSetIndex] = useState<number | null>(
+    dayLog?.initialSetIndex ?? null,
+  );
+
+  const exercise = isDayLogMode
+    ? { ...dayLog!.exercise, sets: dayLogSets }
+    : storeExercise;
+
+  const isFromPlan = !isDayLogMode && session?.planName !== null;
 
   const { trackingType, distanceUnit } = useMemo(
     () =>
@@ -73,11 +96,16 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     return undefined;
   }, [history, exercise]);
 
-  const lastSet = exercise?.sets[exercise.sets.length - 1] ?? prevHistorySet;
+  const lastSet =
+    isDayLogMode &&
+    dayLog?.initialSetIndex !== undefined &&
+    dayLog.exercise.sets[dayLog.initialSetIndex]
+      ? dayLog.exercise.sets[dayLog.initialSetIndex]
+      : exercise?.sets[exercise.sets.length - 1] ?? prevHistorySet;
   const initialDur = splitDuration(lastSet?.durationSec);
 
   const [weightText, setWeightText] = useState(
-    lastSet?.weight ? String(lastSet.weight) : '',
+    lastSet?.weight ? String(toDisplayWeight(lastSet.weight, unit)) : '',
   );
   const [repsText, setRepsText] = useState(
     lastSet?.reps ? String(lastSet.reps) : '',
@@ -99,7 +127,9 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
 
   function applySetToInputs(set?: LoggedSet) {
     const dur = splitDuration(set?.durationSec);
-    setWeightText(set?.weight ? String(set.weight) : '');
+    setWeightText(
+      set?.weight ? String(toDisplayWeight(set.weight, unit)) : '',
+    );
     setRepsText(set?.reps ? String(set.reps) : '');
     setShowExtraWeight(Boolean(set?.weight && set.weight > 0));
     setMinsText(dur.mins);
@@ -109,7 +139,7 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
 
   function handleBack() {
     Keyboard.dismiss();
-    if (isFromPlan) {
+    if (isDayLogMode || isFromPlan) {
       navigation.goBack();
     } else {
       navigation.navigate('Tabs', { screen: 'Home' });
@@ -140,11 +170,11 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     | { set: LoggedSet }
     | { errorTitle: string; errorMessage: string } {
     if (trackingType === 'weight_reps') {
-      const weight = parseFloat(weightText);
+      const rawWeight = parseFloat(weightText);
       const reps = parseInt(repsText, 10);
       if (
-        Number.isNaN(weight) ||
-        weight <= 0 ||
+        Number.isNaN(rawWeight) ||
+        rawWeight <= 0 ||
         Number.isNaN(reps) ||
         reps <= 0
       ) {
@@ -153,7 +183,7 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           errorMessage: 'Enter a valid weight and rep count.',
         };
       }
-      return { set: { weight, reps } };
+      return { set: { weight: toStorageKg(rawWeight, unit), reps } };
     }
 
     if (trackingType === 'reps_only') {
@@ -164,22 +194,23 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           errorMessage: 'Enter a valid rep count.',
         };
       }
-      const extraWeight =
+      const rawExtra =
         showExtraWeight && weightText.trim() !== ''
           ? parseFloat(weightText)
           : 0;
       if (
         showExtraWeight &&
         weightText.trim() !== '' &&
-        (Number.isNaN(extraWeight) || extraWeight < 0)
+        (Number.isNaN(rawExtra) || rawExtra < 0)
       ) {
         return {
           errorTitle: 'Invalid Weight',
           errorMessage: 'Enter a valid extra weight.',
         };
       }
+      const extraWeightKg = rawExtra > 0 ? toStorageKg(rawExtra, unit) : 0;
       return {
-        set: extraWeight > 0 ? { reps, weight: extraWeight } : { reps },
+        set: extraWeightKg > 0 ? { reps, weight: extraWeightKg } : { reps },
       };
     }
 
@@ -226,13 +257,36 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
       return;
     }
     Keyboard.dismiss();
-    dispatch(logSet(parsed.set));
+    if (isDayLogMode) {
+      if (editingSetIndex !== null) {
+        setDayLogSets((prev) =>
+          prev.map((s, i) => (i === editingSetIndex ? parsed.set : s)),
+        );
+        setEditingSetIndex(null);
+      } else {
+        setDayLogSets((prev) => [...prev, parsed.set]);
+      }
+    } else {
+      dispatch(logSet(parsed.set));
+    }
     applySetToInputs(undefined);
     setInputKey((k) => k + 1);
   }
 
   function handleDropSet() {
     if (!exercise) return;
+    if (isDayLogMode) {
+      if (dayLogSets.length > 0) {
+        const prevSet = dayLogSets[dayLogSets.length - 2];
+        setDayLogSets((prev) => prev.slice(0, -1));
+        setEditingSetIndex(null);
+        applySetToInputs(prevSet);
+      } else {
+        applySetToInputs(undefined);
+      }
+      setInputKey((k) => k + 1);
+      return;
+    }
     if (exercise.sets.length > 0) {
       const prevSet = exercise.sets[exercise.sets.length - 2];
       dispatch(dropLastSet());
@@ -241,6 +295,63 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
       applySetToInputs(undefined);
     }
     setInputKey((k) => k + 1);
+  }
+
+  function handleSaveDayLog() {
+    if (!dayLog) return;
+    let finalSets = [...dayLogSets];
+    if (hasAnyInput()) {
+      const parsed = parseCurrentSet();
+      if ('errorTitle' in parsed) {
+        setAlertState({
+          title: parsed.errorTitle,
+          message: parsed.errorMessage,
+        });
+        return;
+      }
+      if (editingSetIndex !== null) {
+        finalSets = finalSets.map((s, i) =>
+          i === editingSetIndex ? parsed.set : s,
+        );
+      } else {
+        finalSets.push(parsed.set);
+      }
+    }
+
+    Keyboard.dismiss();
+    const updatedEx = {
+      ...dayLog.exercise,
+      sets: finalSets,
+      completed: finalSets.length > 0,
+    };
+
+    if (dayLog.workoutId) {
+      const workout = history.find((w) => w.id === dayLog.workoutId);
+      if (workout) {
+        const nextExercises =
+          dayLog.exerciseIndex !== undefined && dayLog.exerciseIndex >= 0
+            ? workout.exercises.map((ex, i) =>
+                i === dayLog.exerciseIndex ? updatedEx : ex,
+              )
+            : [...workout.exercises, updatedEx];
+        dispatch(
+          updateWorkoutRecord({
+            id: workout.id,
+            exercises: nextExercises,
+          }),
+        );
+      }
+    } else if (finalSets.length > 0) {
+      dispatch(
+        recordWorkout({
+          planName: dayLog.planName ?? null,
+          startedAt: dayLog.dateMs,
+          endedAt: dayLog.dateMs,
+          exercises: [updatedEx],
+        }),
+      );
+    }
+    navigation.goBack();
   }
 
   function finishNow() {
@@ -345,21 +456,36 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
       >
         {exercise.sets.length > 0 && (
           <View style={styles.loggedList}>
-            {exercise.sets.map((s, idx) => (
-              <View key={idx} style={styles.loggedRow}>
-                <Text style={styles.loggedSetNum}>SET {idx + 1}</Text>
-                <View style={styles.loggedRight}>
-                  <Text style={styles.loggedVal}>
-                    {formatSetSummary(s, trackingType, distanceUnit)}
-                  </Text>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={22}
-                    color={theme.colors.accent}
-                  />
-                </View>
-              </View>
-            ))}
+            {exercise.sets.map((s, idx) => {
+              const isEditingThis = isDayLogMode && editingSetIndex === idx;
+              return (
+                <Pressable
+                  key={idx}
+                  disabled={!isDayLogMode}
+                  onPress={() => {
+                    setEditingSetIndex(idx);
+                    applySetToInputs(s);
+                    setInputKey((k) => k + 1);
+                  }}
+                  style={[
+                    styles.loggedRow,
+                    isEditingThis && styles.loggedRowEditing,
+                  ]}
+                >
+                  <Text style={styles.loggedSetNum}>SET {idx + 1}</Text>
+                  <View style={styles.loggedRight}>
+                    <Text style={styles.loggedVal}>
+                      {formatSetSummary(s, trackingType, distanceUnit, unit)}
+                    </Text>
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={22}
+                      color={theme.colors.accent}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
         )}
 
@@ -367,13 +493,20 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           <View style={styles.activeHeader}>
             <View style={styles.activeTitleRow}>
               <Text style={styles.activeSetTitle}>
-                SET {nextSetNumber}
+                SET{' '}
+                {isDayLogMode && editingSetIndex !== null
+                  ? editingSetIndex + 1
+                  : nextSetNumber}
                 {isFromPlan && exercise.targetSets > 0
                   ? ` OF ${exercise.targetSets}`
                   : ''}
               </Text>
               <View style={styles.currentBadge}>
-                <Text style={styles.currentBadgeText}>CURRENT</Text>
+                <Text style={styles.currentBadgeText}>
+                  {isDayLogMode && editingSetIndex !== null
+                    ? 'EDITING'
+                    : 'CURRENT'}
+                </Text>
               </View>
             </View>
 
@@ -385,7 +518,9 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           {trackingType === 'weight_reps' && (
             <View style={styles.inputsGrid}>
               <View style={styles.inputBox}>
-                <Text style={styles.inputLabel}>WEIGHT (KG)</Text>
+                <Text style={styles.inputLabel}>
+                  WEIGHT ({unit.toUpperCase()})
+                </Text>
                 <TextInput
                   key={`weight-${inputKey}`}
                   defaultValue={weightText}
@@ -430,7 +565,9 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
 
                 {showExtraWeight && (
                   <View style={styles.inputBox}>
-                    <Text style={styles.inputLabel}>EXTRA WEIGHT (KG)</Text>
+                    <Text style={styles.inputLabel}>
+                      EXTRA WEIGHT ({unit.toUpperCase()})
+                    </Text>
                     <TextInput
                       key={`extra-weight-${inputKey}`}
                       defaultValue={weightText}
@@ -459,7 +596,9 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
                   color={theme.colors.accent}
                 />
                 <Text style={styles.extraToggleText}>
-                  {showExtraWeight ? 'Remove extra weight' : '+ Extra weight (kg)'}
+                  {showExtraWeight
+                    ? 'Remove extra weight'
+                    : `+ Extra weight (${unit})`}
                 </Text>
               </Pressable>
             </View>
@@ -542,21 +681,55 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           )}
         </View>
 
-        <RestTimerCard />
+        {!isDayLogMode && (
+          <RestTimerCard
+            onUseStopwatchTime={
+              trackingType === 'duration' || trackingType === 'distance_time'
+                ? (sec) => {
+                    const dur = splitDuration(sec);
+                    setMinsText(dur.mins);
+                    setSecsText(dur.secs);
+                    setInputKey((k) => k + 1);
+                  }
+                : undefined
+            }
+          />
+        )}
       </ScrollView>
 
-      <SafeAreaView edges={['bottom']} style={styles.footer}>
-        <PrimaryBtn
-          title="Next Set"
-          icon="arrow-forward"
-          onPress={handleNextSet}
-        />
-        <SecondaryBtn
-          title="Finish Exercise"
-          onPress={handleFinishExercise}
-          style={styles.finishBtn}
-        />
-      </SafeAreaView>
+      {isDayLogMode ? (
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
+          <SecondaryBtn
+            title={editingSetIndex !== null ? 'Update Set' : 'Add Set'}
+            icon="add"
+            onPress={handleNextSet}
+            style={styles.finishBtn}
+          />
+          <PrimaryBtn
+            title="Save"
+            icon="checkmark"
+            onPress={handleSaveDayLog}
+          />
+          <SecondaryBtn
+            title="Go Back"
+            onPress={handleBack}
+            style={styles.finishBtn}
+          />
+        </SafeAreaView>
+      ) : (
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
+          <PrimaryBtn
+            title="Next Set"
+            icon="arrow-forward"
+            onPress={handleNextSet}
+          />
+          <SecondaryBtn
+            title="Finish Exercise"
+            onPress={handleFinishExercise}
+            style={styles.finishBtn}
+          />
+        </SafeAreaView>
+      )}
 
       <ConfirmModal
         visible={alertState !== null}
@@ -617,6 +790,10 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.card,
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  loggedRowEditing: {
+    borderColor: theme.colors.accent,
+    backgroundColor: theme.colors.surfaceActive,
   },
   loggedLeft: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
   loggedRight: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },

@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ExerciseChart from '../components/history/ExerciseChart';
 import MetricSheetModal from '../components/history/MetricSheetModal';
+import ActionSheetModal from '../components/ui/ActionSheetModal';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import SecondaryBtn from '../components/ui/SecondaryBtn';
 import {
@@ -28,7 +30,10 @@ import {
 import { confirmOrStartSession } from '../lib/sessionGuard';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectAllExercises } from '../store/exercisesSlice';
-import { selectHistory } from '../store/historySlice';
+import {
+  selectHistory,
+  updateWorkoutRecord,
+} from '../store/historySlice';
 import { selectProfile } from '../store/profileSlice';
 import { selectExercise, startSession } from '../store/sessionSlice';
 import { theme } from '../theme';
@@ -91,6 +96,11 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
   }, [metricOptions, metric]);
 
   const defaultRestSec = Number(useAppSelector(selectProfile).restSec) || 90;
+  const [actionLog, setActionLog] = useState<{
+    id: string;
+    startedAt: number;
+  } | null>(null);
+  const [deleteLogId, setDeleteLogId] = useState<string | null>(null);
 
   function handleStartExercise() {
     confirmOrStartSession({
@@ -296,6 +306,10 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
                           prev === item.id ? null : item.id,
                         )
                       }
+                      onLongPress={() =>
+                        setActionLog({ id: item.id, startedAt: item.startedAt })
+                      }
+                      delayLongPress={300}
                       style={[
                         styles.logCard,
                         isExpanded && styles.logCardExpanded,
@@ -386,6 +400,58 @@ export default function ExerciseAnalyticsScreen({ navigation, route }: Props) {
         options={metricOptions}
         onSelect={setMetric}
         onClose={() => setSheetVisible(false)}
+      />
+
+      <ActionSheetModal
+        visible={actionLog !== null}
+        title={exerciseName}
+        subtitle={actionLog ? formatShortDate(actionLog.startedAt) : undefined}
+        onClose={() => setActionLog(null)}
+        options={
+          actionLog
+            ? [
+                {
+                  label: 'Edit in Day Log',
+                  icon: 'create-outline',
+                  tone: 'accent',
+                  onPress: () =>
+                    navigation.navigate('DayLog', {
+                      dateMs: actionLog.startedAt,
+                    }),
+                },
+                {
+                  label: 'Delete Exercise Log',
+                  icon: 'trash-outline',
+                  tone: 'danger',
+                  onPress: () => setDeleteLogId(actionLog.id),
+                },
+              ]
+            : []
+        }
+      />
+
+      <ConfirmModal
+        visible={deleteLogId !== null}
+        title="Delete Exercise Log"
+        message={`Remove this "${exerciseName}" log from your workout history?`}
+        cancelText="Cancel"
+        confirmText="Delete"
+        onCancel={() => setDeleteLogId(null)}
+        onConfirm={() => {
+          if (deleteLogId) {
+            const record = history.find((w) => w.id === deleteLogId);
+            if (record) {
+              const target = exerciseName.trim().toLowerCase();
+              const remaining = record.exercises.filter(
+                (ex) => ex.name.trim().toLowerCase() !== target,
+              );
+              dispatch(
+                updateWorkoutRecord({ id: record.id, exercises: remaining }),
+              );
+            }
+          }
+          setDeleteLogId(null);
+        }}
       />
     </SafeAreaView>
   );

@@ -5,12 +5,18 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#080808"
+    },
     "userInterfaceStyle": "dark",
     "backgroundColor": "#080808",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.abhiram.hercules",
       "backgroundColor": "#080808",
       "adaptiveIcon": {
         "backgroundColor": "#080808",
@@ -26,6 +32,11 @@
     "plugins": [
       "expo-font",
       "expo-sqlite"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b20faf26-bbac-4f37-842f-c6bfe2caac92"
+      }
+    }
   }
 }

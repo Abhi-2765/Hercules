@@ -57,13 +57,21 @@ const exercisesSlice = createSlice({
         isCustom: true,
       });
     },
+    deleteCustomExercise(state, action: PayloadAction<string>) {
+      state.customItems = state.customItems.filter(
+        (e) => e.id !== action.payload,
+      );
+    },
   },
 });
 
-export const { hydrateCustomExercises, addCustomExercise } =
-  exercisesSlice.actions;
+export const {
+  hydrateCustomExercises,
+  addCustomExercise,
+  deleteCustomExercise,
+} = exercisesSlice.actions;
 
-const selectCustomExercises = (state: { exercises: ExercisesState }) =>
+export const selectCustomExercises = (state: { exercises: ExercisesState }) =>
   state.exercises.customItems;
 
 export const selectAllExercises = createSelector(

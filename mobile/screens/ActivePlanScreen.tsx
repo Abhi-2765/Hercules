@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { View, Text, FlatList, Alert, StyleSheet } from 'react-native';
+import { View, Text, FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
 import BackHeader from '../components/layout/BackHeader';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import PlanExerciseRow from '../components/workout/PlanExerciseRow';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import { useAppDispatch, useAppSelector } from '../store';
@@ -51,6 +52,7 @@ export default function ActivePlanScreen({ navigation }: Props) {
   const [elapsed, setElapsed] = useState(() =>
     session ? formatElapsed(session.startedAt) : '00:00:00',
   );
+  const [finishModalOpen, setFinishModalOpen] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -95,14 +97,7 @@ export default function ActivePlanScreen({ navigation }: Props) {
       session?.exercises.filter((e) => !e.completed).length ?? 0;
 
     if (remaining > 0) {
-      Alert.alert(
-        'Finish Session?',
-        `${remaining} exercise${remaining === 1 ? ' is' : 's are'} not completed yet.`,
-        [
-          { text: 'Keep Going', style: 'cancel' },
-          { text: 'Finish', style: 'destructive', onPress: finishAndExit },
-        ],
-      );
+      setFinishModalOpen(true);
       return;
     }
 
@@ -152,6 +147,25 @@ export default function ActivePlanScreen({ navigation }: Props) {
       <SafeAreaView edges={['bottom']} style={styles.footer}>
         <PrimaryBtn title="Finish Session" onPress={handleFinishSession} />
       </SafeAreaView>
+
+      <ConfirmModal
+        visible={finishModalOpen}
+        title="Finish Session?"
+        message={`${
+          session?.exercises.filter((e) => !e.completed).length ?? 0
+        } exercise${
+          (session?.exercises.filter((e) => !e.completed).length ?? 0) === 1
+            ? ' is'
+            : 's are'
+        } not completed yet.`}
+        cancelText="Keep Going"
+        confirmText="Finish"
+        onCancel={() => setFinishModalOpen(false)}
+        onConfirm={() => {
+          setFinishModalOpen(false);
+          finishAndExit();
+        }}
+      />
     </Screen>
   );
 }

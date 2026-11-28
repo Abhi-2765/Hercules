@@ -379,6 +379,16 @@ export function insertCustomExercise(exercise: Exercise): Promise<void> {
   });
 }
 
+export function softDeleteCustomExercise(id: string): Promise<void> {
+  return enqueueWrite(async (db) => {
+    const now = Date.now();
+    await db.runAsync(
+      'UPDATE custom_exercises SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?',
+      [now, now, id],
+    );
+  });
+}
+
 export function saveActiveSession(session: ActiveSession): Promise<void> {
   return enqueueWrite(async (db) => {
     await db.runAsync(

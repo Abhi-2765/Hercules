@@ -5,13 +5,21 @@ import {
   Pressable,
   Modal,
   TextInput,
-  Alert,
+  FlatList,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../components/layout/Screen';
 import TopBar from '../components/layout/TopBar';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import CreateExerciseModal from '../components/workout/CreateExerciseModal';
+import { TRACKING_TYPE_OPTIONS } from '../lib/exerciseTracking';
+import { capitalize } from '../lib/format';
 import { useAppDispatch, useAppSelector } from '../store';
+import {
+  deleteCustomExercise,
+  selectCustomExercises,
+} from '../store/exercisesSlice';
 import {
   selectProfile,
   updateProfileSettings,
@@ -63,6 +71,7 @@ function getInitials(name: string): string {
 export default function ProfileScreen() {
   const dispatch = useAppDispatch();
   const profile = useAppSelector(selectProfile);
+  const customExercises = useAppSelector(selectCustomExercises);
   const { name, email, unit, heightCm, weightVal, restSec } = profile;
 
   const setUnit = (next: Unit) =>
@@ -70,6 +79,15 @@ export default function ProfileScreen() {
 
   const [editField, setEditField] = useState<EditField>(null);
   const [draftVal, setDraftVal] = useState('');
+
+  const [myExercisesOpen, setMyExercisesOpen] = useState(false);
+  const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmText?: string;
+    onConfirm?: () => void;
+  } | null>(null);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackType, setFeedbackType] = useState<FeedbackType>('bug');
@@ -82,7 +100,10 @@ export default function ProfileScreen() {
     setFeedbackOpen(false);
     setFeedbackTitle('');
     setFeedbackDetails('');
-    Alert.alert('Thank you!', `Your ${label} has been submitted.`);
+    setConfirmState({
+      title: 'Thank you!',
+      message: `Your ${label} has been submitted.`,
+    });
   }
 
   function openEditor(field: Exclude<EditField, null>) {
@@ -118,7 +139,12 @@ export default function ProfileScreen() {
   return (
     <Screen header={<TopBar title="Profile" showBell={false} />}>
       <Pressable
-        onPress={() => Alert.alert(name || 'Athlete', `${handleTag}\n${email}`)}
+        onPress={() =>
+          setConfirmState({
+            title: name || 'Athlete',
+            message: `${handleTag}\n${email}`,
+          })
+        }
         style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
       >
         <View style={styles.accountLeft}>
@@ -208,14 +234,14 @@ export default function ProfileScreen() {
         <View style={styles.groupCard}>
           <SettingRow
             label="My exercises"
-            value="4"
-            mutedValue
-            onPress={() => {}}
+            value={String(customExercises.length)}
+            mutedValue={customExercises.length === 0}
+            onPress={() => setMyExercisesOpen(true)}
           />
           <View style={styles.divider} />
           <SettingRow
             label="Create custom exercise"
-            onPress={() => {}}
+            onPress={() => setCreateExerciseOpen(true)}
           />
         </View>
       </View>
@@ -232,10 +258,12 @@ export default function ProfileScreen() {
 
       <Pressable
         onPress={() =>
-          Alert.alert('Log out', 'Are you sure you want to log out?', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Log out', style: 'destructive', onPress: () => {} },
-          ])
+          setConfirmState({
+            title: 'Log out',
+            message: 'Are you sure you want to log out?',
+            confirmText: 'Log out',
+            onConfirm: () => setConfirmState(null),
+          })
         }
         style={({ pressed }) => [styles.logoutBtn, pressed && styles.pressed]}
       >
@@ -378,6 +406,119 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={myExercisesOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setMyExercisesOpen(false)}
+      >
+        <View style={styles.feedbackOverlay}>
+          <Pressable
+            style={styles.feedbackBackdrop}
+            onPress={() => setMyExercisesOpen(false)}
+          />
+          <View style={styles.feedbackSheet}>
+            <View style={styles.feedbackHeader}>
+              <Text style={styles.modalTitle}>My Exercises</Text>
+              <View style={styles.myExHeaderActions}>
+                <Pressable
+                  onPress={() => {
+                    setMyExercisesOpen(false);
+                    setCreateExerciseOpen(true);
+                  }}
+                  style={styles.addSmallBtn}
+                >
+                  <Ionicons
+                    name="add"
+                    size={16}
+                    color={theme.colors.textOnAccent}
+                  />
+                  <Text style={styles.addSmallText}>New</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setMyExercisesOpen(false)}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="close"
+                    size={22}
+                    color={theme.colors.textSecondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {customExercises.length === 0 ? (
+              <View style={styles.emptyCustom}>
+                <Text style={styles.emptyCustomText}>
+                  You haven&apos;t created any custom exercises yet.
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={customExercises}
+                keyExtractor={(item) => item.id}
+                style={styles.customList}
+                ItemSeparatorComponent={() => <View style={styles.divider} />}
+                renderItem={({ item }) => {
+                  const typeLabel =
+                    TRACKING_TYPE_OPTIONS.find(
+                      (o) => o.key === (item.trackingType ?? 'weight_reps'),
+                    )?.label ?? 'Weight + reps';
+                  return (
+                    <View style={styles.customRow}>
+                      <View style={styles.customInfo}>
+                        <Text style={styles.customName} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.customMeta}>
+                          {capitalize(item.muscle)} · {typeLabel}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() =>
+                          setConfirmState({
+                            title: 'Delete Exercise',
+                            message: `Remove "${item.name}" from your custom exercises?`,
+                            confirmText: 'Delete',
+                            onConfirm: () => {
+                              dispatch(deleteCustomExercise(item.id));
+                              setConfirmState(null);
+                            },
+                          })
+                        }
+                        hitSlop={8}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={18}
+                          color={theme.colors.danger}
+                        />
+                      </Pressable>
+                    </View>
+                  );
+                }}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      <CreateExerciseModal
+        visible={createExerciseOpen}
+        onClose={() => setCreateExerciseOpen(false)}
+      />
+
+      <ConfirmModal
+        visible={confirmState !== null}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message}
+        cancelText={confirmState?.confirmText ? 'Cancel' : 'OK'}
+        confirmText={confirmState?.confirmText}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={confirmState?.onConfirm}
+      />
     </Screen>
   );
 }
@@ -654,5 +795,57 @@ const styles = StyleSheet.create({
     color: theme.colors.textOnAccent,
     fontFamily: theme.fonts.bold,
     fontSize: 15,
+  },
+  myExHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.md,
+  },
+  addSmallBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.pill,
+  },
+  addSmallText: {
+    color: theme.colors.textOnAccent,
+    fontFamily: theme.fonts.bold,
+    fontSize: 12,
+  },
+  emptyCustom: {
+    paddingVertical: theme.space.xl,
+    alignItems: 'center',
+  },
+  emptyCustomText: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 14,
+  },
+  customList: {
+    maxHeight: 340,
+  },
+  customRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    gap: theme.space.md,
+  },
+  customInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  customName: {
+    color: theme.colors.textPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: 15,
+  },
+  customMeta: {
+    color: theme.colors.textSecondary,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
   },
 });

@@ -6,10 +6,10 @@ import {
   TextInput,
   Pressable,
   ScrollView,
-  Alert,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import ConfirmModal from '../ui/ConfirmModal';
 import PrimaryBtn from '../ui/PrimaryBtn';
 import {
   MUSCLES,
@@ -39,6 +39,10 @@ export default function CreateExerciseModal({ visible, onClose }: Props) {
   const [muscle, setMuscle] = useState<Muscle>('chest');
   const [trackingType, setTrackingType] = useState<TrackingType>('weight_reps');
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>('km');
+  const [warnState, setWarnState] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
 
   function resetAndClose() {
     setName('');
@@ -51,14 +55,20 @@ export default function CreateExerciseModal({ visible, onClose }: Props) {
   function handleSave() {
     const trimmed = name.trim();
     if (!trimmed) {
-      Alert.alert('Name required', 'Enter a name for your exercise.');
+      setWarnState({
+        title: 'Name required',
+        message: 'Enter a name for your exercise.',
+      });
       return;
     }
     const duplicate = allExercises.some(
       (e) => e.name.trim().toLowerCase() === trimmed.toLowerCase(),
     );
     if (duplicate) {
-      Alert.alert('Already exists', `"${trimmed}" is already in your list.`);
+      setWarnState({
+        title: 'Already exists',
+        message: `"${trimmed}" is already in your list.`,
+      });
       return;
     }
 
@@ -217,6 +227,14 @@ export default function CreateExerciseModal({ visible, onClose }: Props) {
           </View>
         </View>
       </View>
+
+      <ConfirmModal
+        visible={warnState !== null}
+        title={warnState?.title ?? ''}
+        message={warnState?.message}
+        cancelText="OK"
+        onCancel={() => setWarnState(null)}
+      />
     </Modal>
   );
 }

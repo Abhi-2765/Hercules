@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, Alert, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from '../ui/Card';
+import ConfirmModal from '../ui/ConfirmModal';
 import {
   formatSetSummary,
   resolveExerciseTracking,
@@ -34,6 +35,7 @@ export default function InProgressCard({
   onEndSession,
 }: Props) {
   const [elapsed, setElapsed] = useState(() => formatElapsed(session.startedAt));
+  const [endModalOpen, setEndModalOpen] = useState(false);
 
   useEffect(() => {
     setElapsed(formatElapsed(session.startedAt));
@@ -56,18 +58,7 @@ export default function InProgressCard({
     : null;
 
   function handleMorePress() {
-    Alert.alert(
-      session.planName ?? activeExercise?.name ?? 'Active Session',
-      'What would you like to do?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'End Session',
-          style: 'destructive',
-          onPress: onEndSession,
-        },
-      ],
-    );
+    setEndModalOpen(true);
   }
 
   return (
@@ -130,6 +121,19 @@ export default function InProgressCard({
           />
         </Pressable>
       </View>
+
+      <ConfirmModal
+        visible={endModalOpen}
+        title={session.planName ?? activeExercise?.name ?? 'Active Session'}
+        message="End this workout session? Any logged sets will be saved to history."
+        cancelText="Cancel"
+        confirmText="End Session"
+        onCancel={() => setEndModalOpen(false)}
+        onConfirm={() => {
+          setEndModalOpen(false);
+          onEndSession();
+        }}
+      />
     </Card>
   );
 }

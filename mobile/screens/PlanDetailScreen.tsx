@@ -1,8 +1,10 @@
-import { View, FlatList, Pressable, Alert, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, FlatList, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
 import BackHeader from '../components/layout/BackHeader';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import PlanExerciseRow from '../components/workout/PlanExerciseRow';
 import PlanBottomBar from '../components/workout/PlanBottomBar';
 import { confirmOrStartSession } from '../lib/sessionGuard';
@@ -22,23 +24,10 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
   const activeSession = useAppSelector((state) => state.session.active);
   const defaultRestSec = Number(useAppSelector(selectProfile).restSec) || 90;
   const exercises = plan?.exercises ?? [];
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   function handleDeletePlan() {
-    Alert.alert(
-      'Delete Plan',
-      `Are you sure you want to delete "${plan?.name ?? 'this plan'}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            dispatch(deletePlan(planId));
-            navigation.goBack();
-          },
-        },
-      ],
-    );
+    setDeleteModalOpen(true);
   }
 
   function handleStartSession() {
@@ -114,6 +103,20 @@ export default function PlanDetailScreen({ route, navigation }: Props) {
         planName={plan?.name ?? 'Plan'}
         exerciseCount={exercises.length}
         onStartSession={handleStartSession}
+      />
+
+      <ConfirmModal
+        visible={deleteModalOpen}
+        title="Delete Plan"
+        message={`Are you sure you want to delete "${plan?.name ?? 'this plan'}"?`}
+        cancelText="Cancel"
+        confirmText="Delete"
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={() => {
+          setDeleteModalOpen(false);
+          dispatch(deletePlan(planId));
+          navigation.goBack();
+        }}
       />
     </Screen>
   );

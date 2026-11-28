@@ -5,10 +5,15 @@ import {
   insertWorkoutRecord,
   saveActiveSession,
   saveProfile,
+  softDeleteCustomExercise,
   softDeletePlan,
   upsertPlan,
 } from '../db/database';
-import { addCustomExercise, type default as exercisesReducer } from './exercisesSlice';
+import {
+  addCustomExercise,
+  deleteCustomExercise,
+  type default as exercisesReducer,
+} from './exercisesSlice';
 import { recordWorkout, type default as historyReducer } from './historySlice';
 import {
   addPlan,
@@ -122,6 +127,13 @@ startListening({
     if (latest && latest.id !== prevTopId) {
       await insertCustomExercise(latest);
     }
+  },
+});
+
+startListening({
+  actionCreator: deleteCustomExercise,
+  effect: async (action) => {
+    await softDeleteCustomExercise(action.payload);
   },
 });
 

@@ -4,8 +4,6 @@ import { theme } from '../../theme';
 
 type Props = {
   completedDays: number[];
-  volumeKg: number;
-  unit?: 'kg' | 'lb';
 };
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -27,11 +25,7 @@ function buildWeeks(year: number, month: number): (number | null)[][] {
   return weeks;
 }
 
-export default function MonthCalendar({
-  completedDays,
-  volumeKg,
-  unit = 'kg',
-}: Props) {
+export default function MonthCalendar({ completedDays }: Props) {
   const now = new Date();
   const today = now.getDate();
   const month = now.toLocaleString('default', { month: 'long' });
@@ -65,12 +59,14 @@ export default function MonthCalendar({
               if (day === null) return <View key={di} style={styles.cell} />;
               const isDone = completedDays.includes(day);
               const isToday = day === today;
+              const isFuture = day > today;
               return (
                 <View
                   key={di}
                   style={[
                     styles.cell,
                     styles.cellFilled,
+                    isFuture && styles.cellFuture,
                     isDone && styles.cellDone,
                     isToday && !isDone && styles.cellToday,
                     isToday && isDone && styles.cellTodayDone,
@@ -79,6 +75,7 @@ export default function MonthCalendar({
                   <Text
                     style={[
                       styles.dayText,
+                      isFuture && styles.dayTextFuture,
                       (isDone || isToday) && styles.dayTextDark,
                     ]}
                   >
@@ -98,11 +95,21 @@ export default function MonthCalendar({
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.swatch, { backgroundColor: theme.colors.surfaceHigh }]} />
-          <Text style={styles.legendText}>REST / OPEN</Text>
+          <Text style={styles.legendText}>REST</Text>
         </View>
-        <Text style={[styles.legendText, styles.volume]}>
-          {volumeKg.toLocaleString('en-US')} {unit.toUpperCase()} VOL
-        </Text>
+        <View style={styles.legendItem}>
+          <View
+            style={[
+              styles.swatch,
+              {
+                backgroundColor: theme.colors.surfaceRaised,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          />
+          <Text style={styles.legendText}>UPCOMING</Text>
+        </View>
       </View>
     </Card>
   );
@@ -140,6 +147,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cellFuture: {
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
   cellDone: { backgroundColor: theme.colors.accent },
   cellToday: { backgroundColor: theme.colors.textPrimary },
   cellTodayDone: {
@@ -147,6 +159,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.textPrimary,
   },
   dayText: { color: theme.colors.textSecondary, fontFamily: theme.fonts.semiBold, fontSize: 14 },
+  dayTextFuture: { color: '#4A4A4A' },
   dayTextDark: { color: theme.colors.textOnAccent, fontFamily: theme.fonts.bold },
   legend: {
     flexDirection: 'row',
@@ -162,5 +175,4 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.8,
   },
-  volume: { marginLeft: 'auto' },
 });

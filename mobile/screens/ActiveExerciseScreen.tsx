@@ -5,7 +5,6 @@ import {
   TextInput,
   ScrollView,
   Pressable,
-  Alert,
   StyleSheet,
   Keyboard,
 } from 'react-native';
@@ -13,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../components/layout/Screen';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import PrimaryBtn from '../components/ui/PrimaryBtn';
 import SecondaryBtn from '../components/ui/SecondaryBtn';
 import RestTimerCard from '../components/workout/RestTimerCard';
@@ -91,6 +91,11 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     lastSet?.distance ? String(lastSet.distance) : '',
   );
   const [inputKey, setInputKey] = useState(0);
+  const [alertState, setAlertState] = useState<{
+    title: string;
+    message: string;
+    canExit?: boolean;
+  } | null>(null);
 
   function applySetToInputs(set?: LoggedSet) {
     const dur = splitDuration(set?.durationSec);
@@ -111,38 +116,71 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     }
   }
 
-  function handleNextSet() {
+  function hasAnyInput(): boolean {
+    if (trackingType === 'weight_reps') {
+      return weightText.trim() !== '' || repsText.trim() !== '';
+    }
+    if (trackingType === 'reps_only') {
+      return (
+        repsText.trim() !== '' ||
+        (showExtraWeight && weightText.trim() !== '')
+      );
+    }
+    if (trackingType === 'duration') {
+      return minsText.trim() !== '' || secsText.trim() !== '';
+    }
+    return (
+      distanceText.trim() !== '' ||
+      minsText.trim() !== '' ||
+      secsText.trim() !== ''
+    );
+  }
+
+  function parseCurrentSet():
+    | { set: LoggedSet }
+    | { errorTitle: string; errorMessage: string } {
     if (trackingType === 'weight_reps') {
       const weight = parseFloat(weightText);
       const reps = parseInt(repsText, 10);
-      if (Number.isNaN(weight) || weight <= 0 || Number.isNaN(reps) || reps <= 0) {
-        Alert.alert('Invalid Set', 'Enter a valid weight and rep count.');
-        return;
+      if (
+        Number.isNaN(weight) ||
+        weight <= 0 ||
+        Number.isNaN(reps) ||
+        reps <= 0
+      ) {
+        return {
+          errorTitle: 'Invalid Set',
+          errorMessage: 'Enter a valid weight and rep count.',
+        };
       }
-      Keyboard.dismiss();
-      dispatch(logSet({ weight, reps }));
-      return;
+      return { set: { weight, reps } };
     }
 
     if (trackingType === 'reps_only') {
       const reps = parseInt(repsText, 10);
       if (Number.isNaN(reps) || reps <= 0) {
-        Alert.alert('Invalid Set', 'Enter a valid rep count.');
-        return;
+        return {
+          errorTitle: 'Invalid Set',
+          errorMessage: 'Enter a valid rep count.',
+        };
       }
       const extraWeight =
         showExtraWeight && weightText.trim() !== ''
           ? parseFloat(weightText)
           : 0;
-      if (showExtraWeight && weightText.trim() !== '' && (Number.isNaN(extraWeight) || extraWeight < 0)) {
-        Alert.alert('Invalid Weight', 'Enter a valid extra weight.');
-        return;
+      if (
+        showExtraWeight &&
+        weightText.trim() !== '' &&
+        (Number.isNaN(extraWeight) || extraWeight < 0)
+      ) {
+        return {
+          errorTitle: 'Invalid Weight',
+          errorMessage: 'Enter a valid extra weight.',
+        };
       }
-      Keyboard.dismiss();
-      dispatch(
-        logSet(extraWeight > 0 ? { reps, weight: extraWeight } : { reps }),
-      );
-      return;
+      return {
+        set: extraWeight > 0 ? { reps, weight: extraWeight } : { reps },
+      };
     }
 
     const mins = minsText.trim() === '' ? 0 : parseInt(minsText, 10);
@@ -154,28 +192,43 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
       secs < 0 ||
       secs >= 60
     ) {
-      Alert.alert('Invalid Time', 'Enter valid minutes and seconds (00–59).');
-      return;
+      return {
+        errorTitle: 'Invalid Time',
+        errorMessage: 'Enter valid minutes and seconds (00–59).',
+      };
     }
     const durationSec = mins * 60 + secs;
     if (durationSec <= 0) {
-      Alert.alert('Invalid Time', 'Duration must be greater than 0.');
-      return;
+      return {
+        errorTitle: 'Invalid Time',
+        errorMessage: 'Duration must be greater than 0.',
+      };
     }
 
     if (trackingType === 'duration') {
-      Keyboard.dismiss();
-      dispatch(logSet({ durationSec }));
-      return;
+      return { set: { durationSec } };
     }
 
     const distance = parseFloat(distanceText);
     if (Number.isNaN(distance) || distance <= 0) {
-      Alert.alert('Invalid Distance', `Enter a valid distance in ${distanceUnit}.`);
+      return {
+        errorTitle: 'Invalid Distance',
+        errorMessage: `Enter a valid distance in ${distanceUnit}.`,
+      };
+    }
+    return { set: { distance, durationSec } };
+  }
+
+  function handleNextSet() {
+    const parsed = parseCurrentSet();
+    if ('errorTitle' in parsed) {
+      setAlertState({ title: parsed.errorTitle, message: parsed.errorMessage });
       return;
     }
     Keyboard.dismiss();
-    dispatch(logSet({ distance, durationSec }));
+    dispatch(logSet(parsed.set));
+    applySetToInputs(undefined);
+    setInputKey((k) => k + 1);
   }
 
   function handleDropSet() {
@@ -190,7 +243,7 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     setInputKey((k) => k + 1);
   }
 
-  function handleFinishExercise() {
+  function finishNow() {
     Keyboard.dismiss();
     if (isFromPlan) {
       dispatch(finishExercise());
@@ -210,12 +263,31 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
     }
   }
 
+  function handleFinishExercise() {
+    if (!hasAnyInput()) {
+      finishNow();
+      return;
+    }
+    const parsed = parseCurrentSet();
+    if ('set' in parsed) {
+      dispatch(logSet(parsed.set));
+      finishNow();
+      return;
+    }
+    setAlertState({
+      title: 'Incomplete Set',
+      message:
+        'You have unsaved values in the current set. Fill all fields to save it, or exit without saving this set.',
+      canExit: true,
+    });
+  }
+
   function handleInfo() {
     if (!exercise) return;
-    Alert.alert(
-      exercise.name,
-      `Target: ${exercise.targetSets} sets × ${exercise.targetReps} reps`,
-    );
+    setAlertState({
+      title: exercise.name,
+      message: `Target: ${exercise.targetSets} sets × ${exercise.targetReps}`,
+    });
   }
 
   if (!exercise) {
@@ -485,6 +557,23 @@ export default function ActiveExerciseScreen({ navigation }: Props) {
           style={styles.finishBtn}
         />
       </SafeAreaView>
+
+      <ConfirmModal
+        visible={alertState !== null}
+        title={alertState?.title ?? ''}
+        message={alertState?.message}
+        cancelText={alertState?.canExit ? 'Fill Fields' : 'OK'}
+        confirmText={alertState?.canExit ? 'Exit' : undefined}
+        onCancel={() => setAlertState(null)}
+        onConfirm={
+          alertState?.canExit
+            ? () => {
+                setAlertState(null);
+                finishNow();
+              }
+            : undefined
+        }
+      />
     </Screen>
   );
 }
